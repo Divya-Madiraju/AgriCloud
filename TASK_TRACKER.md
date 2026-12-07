@@ -10,4 +10,6 @@ Legend: `[ ]` Pending | `[/]` In Progress | `[x]` Completed | `[!]` Blocked
 | TASK-004 | H/I/P | Background task runner, dataset profiler, lineage DAG cycle guard, Markdown/CSV report exports | `feature/workers-etl-geo` | `[x]` | 26 pytest (97% cov) | `bc2521f` |
 | TASK-005 | T | Frontend Supply Chain, Equipment, Research, Admin, and Geospatial SVG Map views | `feature/frontend-modules` | `[x]` | Vite build + 3 Vitest | `c43ebc4` |
 | TASK-006 | X | Architecture, Security, MLOps, and Deployment runbooks (`docs/*.md`) | `feature/docs-architecture` | `[x]` | Verified | `c5ada52` |
-| TASK-007 | A–Y | Phase 3: Expand toward 500+ automated tests, Playwright E2E, Locust benchmark, and additional domain microservices | `develop` | `[ ]` | Pending | Pending |
+| TASK-007 | P/Integration | Module 26 Integration Hub: HMAC-signed Webhooks, Open-Meteo & Market Connectors, Alembic `f68dac91bdb5` | `feature/phase3-integration-hub` | `[x]` | 3 integration tests | `86253a2` |
+| TASK-008 | U | Parameterized 8-role RBAC matrix, GeoJSON/soil/farm schema boundary tests, pagination tests | `feature/phase3-validation-matrix-tests` | `[x]` | 22 pytest cases (51 total, 97% cov) | `9db8e3b` |
+| TASK-009 | A–Y | Phase 4: Expand toward 500+ automated tests, Playwright E2E, Locust load runs, and additional domain microservices | `develop` | `[ ]` | Pending | Pending |
