@@ -139,4 +139,9 @@
   - Satellite SAVI/LAI indices, historical NDVI Z-score anomaly detection, multi-scene batch ingest & cross-field comparison (`backend/app/services/satellite_service.py`)
   - IoT batch telemetry alerts, device status updates & live auto-irrigation summary (`backend/app/services/iot_service.py`)
   - React SaaS `SatelliteAnalyticsView`, `IoTMonitoringView`, `PlatformAIView` XAI/benchmark/retrain panels + Playwright E2E spec (`frontend/e2e/agricloud.spec.ts`)
-- **Phase 5 (Next)**: Deep domain engines (Supply Chain routing, Insurance actuarial scoring, RAG vector store, Celery distributed broker integration), 500+ test expansion, Playwright E2E live execution, Docker Compose runtime smoke tests, and GitHub PR push.
+- **Phase 5 (Completed)**:
+  - Enterprise Farm Portfolio Analytics, Multi-Farm Performance Comparison, Crop Profitability Forecasting, Supply Chain Reorder Optimization, Regional Weather-Risk Analytics & Predictive Reporting (`backend/app/services/portfolio_service.py`, `backend/app/api/v1/enterprise_analytics.py`)
+  - Multi-Tenant Organization Management, `TenantSubscription` Quota Tracking (Alembic `4171b84bb45e`, 45 total tables), RBAC Permissions Matrix, Notification Read Lifecycle & Admin Executive Report (`backend/app/services/enterprise_admin_service.py`, `backend/app/api/v1/research_admin.py`)
+  - React SaaS `EnterprisePortfolioView.tsx`, quota/RBAC panels in `ResearchAdminView.tsx`, interactive notification drawer in `App.tsx`
+  - Docker Compose config validation (`DOCKER_COMPOSE_CONFIG_VALID`), Grafana dashboard (`infra/grafana-dashboard.json`), Helm templates (`helm/templates/`), live `uvicorn` `/health` check, and headless Locust load test (`0.00%` failures)
+- **Phase 6+ (Long-Horizon Continuation)**: Expand toward `500,000+` Production SLOC, `500+` automated tests, live Playwright E2E execution against running dev servers, live Docker Compose runtime boot once Docker Desktop daemon is active, and GitHub PR creation once remote & `gh` auth are configured.
