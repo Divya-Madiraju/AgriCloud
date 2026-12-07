@@ -8,6 +8,8 @@ import {
   Bot,
   Truck,
   FlaskConical,
+  Satellite,
+  Radio,
   Moon,
   Sun,
   LogOut,
@@ -19,16 +21,18 @@ import { AgronomyOpsView } from "./components/AgronomyOpsView";
 import { FarmFieldView } from "./components/FarmFieldView";
 import { GeoMapView } from "./components/GeoMapView";
 import { IntelligenceMarketView } from "./components/IntelligenceMarketView";
+import { IoTMonitoringView } from "./components/IoTMonitoringView";
 import { LandingPage } from "./components/LandingPage";
 import { PlatformAIView } from "./components/PlatformAIView";
 import { ResearchAdminView } from "./components/ResearchAdminView";
+import { SatelliteAnalyticsView } from "./components/SatelliteAnalyticsView";
 import { SupplyEquipmentView } from "./components/SupplyEquipmentView";
 import { useAuthStore } from "./store/authStore";
 import type { Farm, Field } from "./types/agricloud";
 
 const queryClient = new QueryClient();
 
-type TabId = "overview" | "farms" | "agronomy" | "markets" | "supply" | "platform" | "research";
+type TabId = "overview" | "farms" | "agronomy" | "satellite" | "iot" | "markets" | "supply" | "platform" | "research";
 
 const DashboardShell: React.FC = () => {
   const { user, logout, darkMode, toggleDarkMode } = useAuthStore();
@@ -42,9 +46,11 @@ const DashboardShell: React.FC = () => {
     { id: "overview", label: "Executive Overview", icon: LayoutDashboard },
     { id: "farms", label: "Farms, Soil & Crop AI", icon: Sprout },
     { id: "agronomy", label: "Weather, Disease & Irrigation", icon: CloudSun },
-    { id: "markets", label: "Satellite, Yield & Finance", icon: TrendingUp },
+    { id: "satellite", label: "Satellite & NDVI Analytics", icon: Satellite },
+    { id: "iot", label: "IoT & Live Sensor Alerts", icon: Radio },
+    { id: "markets", label: "Yield, Market & Finance", icon: TrendingUp },
     { id: "supply", label: "Supply Chain & Equipment", icon: Truck },
-    { id: "platform", label: "AI Assistant, IoT & MLOps", icon: Bot },
+    { id: "platform", label: "AI Assistant, XAI & MLOps", icon: Bot },
     { id: "research", label: "Research, Data & Admin", icon: FlaskConical },
   ];
 
@@ -151,6 +157,8 @@ const DashboardShell: React.FC = () => {
           </div>
         )}
         {activeTab === "agronomy" && <AgronomyOpsView />}
+        {activeTab === "satellite" && <SatelliteAnalyticsView />}
+        {activeTab === "iot" && <IoTMonitoringView />}
         {activeTab === "markets" && <IntelligenceMarketView />}
         {activeTab === "supply" && <SupplyEquipmentView />}
         {activeTab === "platform" && <PlatformAIView />}
