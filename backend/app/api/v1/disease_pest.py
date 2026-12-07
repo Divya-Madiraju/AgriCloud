@@ -16,6 +16,7 @@ from backend.app.db.session import get_db
 from backend.app.schemas.common import PaginatedResponse
 from backend.app.schemas.domain import DiseaseOut, PestCreateRequest, PestOut
 from ml.pipelines.vision_disease import get_disease_model, get_pest_model
+from ml.vision.disease_vision_pipeline import get_production_vision_pipeline
 
 router = APIRouter(tags=["07-08. Disease & Pest Intelligence"])
 
@@ -58,6 +59,31 @@ async def detect_crop_disease(
     db.commit()
     db.refresh(record)
     return DiseaseOut.model_validate(record)
+
+
+@router.post("/disease/analyze-explain")
+async def analyze_crop_disease_with_saliency(
+    field_id: str = Form(...),
+    crop_name: str = Form(...),
+    image: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Validate leaf image, run SpatialLeafCNN disease diagnosis, calibration & 8x8 occlusion saliency heatmap."""
+    field = db.query(Field).filter(Field.id == field_id, Field.tenant_id == current_user.tenant_id).first()
+    if not field:
+        raise HTTPException(status_code=404, detail="Field not found in tenant")
+
+    content = await image.read()
+    pipeline = get_production_vision_pipeline()
+    try:
+        result = pipeline.explain_and_predict(content, crop_name=crop_name, grid_size=8)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    ML_INFERENCE_TOTAL.labels(model_name="vision_spatial_cnn", status="success").inc()
+    result["field_id"] = field.id
+    return result
 
 
 @router.get("/disease/detections", response_model=PaginatedResponse[DiseaseOut])
