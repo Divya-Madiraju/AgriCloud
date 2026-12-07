@@ -9,15 +9,18 @@ from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_user, require_roles
 from backend.app.db.models.iam import User
-from backend.app.db.models.intelligence import DriftReport
+from backend.app.db.models.intelligence import DriftReport, ModelVersion
 from backend.app.db.models.platform import DataLineageEdge, DatasetRecord
 from backend.app.db.session import get_db
 from backend.app.workers.task_runner import TASK_REGISTRY
 from data_engineering.kafka_adapters import AIRFLOW_DAG_REGISTRY, STREAM_BUS
 from data_engineering.lineage import LineageCycleError, LineageGraph
 from data_engineering.profiler import profile_dataset
+from ml.mlops.benchmarking import benchmark_task_models
 from ml.mlops.drift import detect_feature_drift
+from ml.mlops.explainability import explain_prediction
 from ml.mlops.registry import list_registered_models_summary
+from ml.mlops.retraining import execute_retraining_workflow
 
 router = APIRouter(tags=["25 & 26. MLOps & Data Engineering"])
 
@@ -50,6 +53,78 @@ def run_drift_check(
     db.add(report)
     db.commit()
     return res
+
+
+@router.post("/mlops/explain")
+def explain_model_prediction(
+    model_name: str = Body(...),
+    features: Dict[str, float] = Body(...),
+    _current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Compute Shapley-style local feature attributions and counterfactual deltas."""
+    try:
+        return explain_prediction(model_name=model_name, features=features)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/mlops/benchmark")
+def run_model_benchmark(
+    task: str = Body(default="crop_recommendation", embed=True),
+    _current_user: User = Depends(require_roles("admin", "researcher", "agronomist", "analyst")),
+) -> Dict[str, Any]:
+    """Compare candidate algorithms via cross-validation and identify champion."""
+    try:
+        return benchmark_task_models(task=task)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/mlops/retrain")
+def trigger_model_retraining(
+    model_name: str = Body(...),
+    reference_values: List[float] = Body(...),
+    current_values: List[float] = Body(...),
+    force_retrain: bool = Body(default=False),
+    current_user: User = Depends(require_roles("admin", "researcher", "agronomist")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Execute drift-gated retraining, holdout validation, and DB model versioning."""
+    try:
+        return execute_retraining_workflow(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            model_name=model_name,
+            reference_values=reference_values,
+            current_values=current_values,
+            force_retrain=force_retrain,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/mlops/versions")
+def list_model_versions(
+    model_name: str | None = None,
+    _current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[Dict[str, Any]]:
+    q = db.query(ModelVersion)
+    if model_name:
+        q = q.filter(ModelVersion.model_name == model_name)
+    rows = q.order_by(ModelVersion.created_at.desc()).limit(30).all()
+    return [
+        {
+            "id": r.id,
+            "model_name": r.model_name,
+            "version": r.version,
+            "metrics": r.metrics,
+            "dataset_provenance": r.dataset_provenance,
+            "is_production": r.is_production,
+            "created_at": r.created_at,
+        }
+        for r in rows
+    ]
 
 
 @router.get("/data-engineering/catalog")
