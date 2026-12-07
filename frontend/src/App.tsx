@@ -6,6 +6,8 @@ import {
   CloudSun,
   TrendingUp,
   Bot,
+  Truck,
+  FlaskConical,
   Moon,
   Sun,
   LogOut,
@@ -15,15 +17,18 @@ import { apiFetch } from "./api/client";
 import { AuthPanel } from "./components/AuthPanel";
 import { AgronomyOpsView } from "./components/AgronomyOpsView";
 import { FarmFieldView } from "./components/FarmFieldView";
+import { GeoMapView } from "./components/GeoMapView";
 import { IntelligenceMarketView } from "./components/IntelligenceMarketView";
 import { LandingPage } from "./components/LandingPage";
 import { PlatformAIView } from "./components/PlatformAIView";
+import { ResearchAdminView } from "./components/ResearchAdminView";
+import { SupplyEquipmentView } from "./components/SupplyEquipmentView";
 import { useAuthStore } from "./store/authStore";
 import type { Farm, Field } from "./types/agricloud";
 
 const queryClient = new QueryClient();
 
-type TabId = "overview" | "farms" | "agronomy" | "markets" | "platform";
+type TabId = "overview" | "farms" | "agronomy" | "markets" | "supply" | "platform" | "research";
 
 const DashboardShell: React.FC = () => {
   const { user, logout, darkMode, toggleDarkMode } = useAuthStore();
@@ -38,7 +43,9 @@ const DashboardShell: React.FC = () => {
     { id: "farms", label: "Farms, Soil & Crop AI", icon: Sprout },
     { id: "agronomy", label: "Weather, Disease & Irrigation", icon: CloudSun },
     { id: "markets", label: "Satellite, Yield & Finance", icon: TrendingUp },
+    { id: "supply", label: "Supply Chain & Equipment", icon: Truck },
     { id: "platform", label: "AI Assistant, IoT & MLOps", icon: Bot },
+    { id: "research", label: "Research, Data & Admin", icon: FlaskConical },
   ];
 
   return (
@@ -134,12 +141,20 @@ const DashboardShell: React.FC = () => {
               </div>
             </div>
             <FarmFieldView />
+            <GeoMapView />
           </div>
         )}
-        {activeTab === "farms" && <FarmFieldView />}
+        {activeTab === "farms" && (
+          <div className="space-y-6">
+            <FarmFieldView />
+            <GeoMapView />
+          </div>
+        )}
         {activeTab === "agronomy" && <AgronomyOpsView />}
         {activeTab === "markets" && <IntelligenceMarketView />}
+        {activeTab === "supply" && <SupplyEquipmentView />}
         {activeTab === "platform" && <PlatformAIView />}
+        {activeTab === "research" && <ResearchAdminView />}
       </main>
     </div>
   );

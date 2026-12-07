@@ -52,5 +52,14 @@ describe("AgriCloud Enterprise Frontend", () => {
 
     fireEvent.click(screen.getByText(/AI Assistant, IoT & MLOps/i));
     expect(screen.getByText(/MLOps Model Registry/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/Supply Chain & Equipment/i));
+    expect(screen.getByText(/Verified Suppliers/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/Research, Data & Admin/i));
+    expect(screen.getByText(/Research Trial Workspace/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Dark/i }));
+    expect(useAuthStore.getState().darkMode).toBe(true);
   });
 });
