@@ -31,6 +31,16 @@ class AgriCloudUser(HttpUser):
         self.client.get("/health")
 
     @task(2)
+    def readiness(self) -> None:
+        self.client.get("/health/ready")
+
+    @task(2)
+    def enterprise_portfolio(self) -> None:
+        if not self.token:
+            return
+        self.client.get("/api/v1/enterprise/portfolio", headers={"Authorization": f"Bearer {self.token}"})
+
+    @task(2)
     def crop_recommend(self) -> None:
         if not self.token:
             return

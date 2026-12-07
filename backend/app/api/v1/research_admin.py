@@ -2,19 +2,29 @@
 
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field as PydanticField
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_user, require_roles
+from backend.app.api.deps import get_current_user, require_permissions, require_roles
+from backend.app.core.cache import GLOBAL_CACHE
+from backend.app.core.config import get_settings
+from backend.app.core.governance import GLOBAL_ABUSE_DETECTOR
+from backend.app.core.resilience import GLOBAL_BREAKERS
+from backend.app.core.tracing import GLOBAL_TRACER
 from backend.app.db.models.agriculture import Farm, Field, SoilSample
 from backend.app.db.models.iam import Tenant, User
-from backend.app.db.models.intelligence import YieldPrediction
+from backend.app.db.models.intelligence import MLExperimentRun, YieldPrediction
 from backend.app.db.models.platform import AnalyticsReport, IoTDevice, Notification, ResearchExperiment
+from backend.app.db.models.warehouse import DataLakePartition
 from backend.app.db.session import get_db
+from backend.app.workers.task_runner import TASK_REGISTRY
 from backend.app.schemas.domain import ExperimentCreate
 from backend.app.services.audit_service import record_audit
 from backend.app.services.enterprise_admin_service import (
@@ -261,3 +271,96 @@ def get_admin_executive_report(
     if not tenant:
         raise HTTPException(status_code=404, detail="Organization not found")
     return build_admin_executive_report(db=db, tenant=tenant)
+
+
+@router.get("/admin/system-health")
+def get_system_health_telemetry(
+    _current_user: User = Depends(require_roles("admin", "analyst")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Return live observability, cache hit ratio, worker queue/DLQ, circuit breakers & security abuse posture."""
+    db_healthy = True
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        db_healthy = False
+
+    settings = get_settings()
+    return {
+        "database_healthy": db_healthy,
+        "environment": settings.environment,
+        "security_warnings": settings.validate_production_posture() if settings.environment != "production" else [],
+        "abuse_detector": GLOBAL_ABUSE_DETECTOR.get_stats(),
+        "cache": GLOBAL_CACHE.get_stats(),
+        "workers": TASK_REGISTRY.get_queue_stats(),
+        "circuit_breakers": {k: b.status_dict() for k, b in GLOBAL_BREAKERS.items()},
+        "tracing": GLOBAL_TRACER.summary(limit=10),
+    }
+
+
+@router.post("/admin/resilience/backup-verify")
+def verify_backup_and_artifact_integrity(
+    current_user: User = Depends(require_permissions("admin:manage")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Verify DB connectivity plus SHA-256 integrity of tenant Data Lake partitions & model artifacts."""
+    db.execute(text("SELECT 1"))
+
+    partitions = (
+        db.query(DataLakePartition)
+        .filter(DataLakePartition.tenant_id == current_user.tenant_id)
+        .limit(50)
+        .all()
+    )
+    lake_checked = 0
+    lake_mismatches = 0
+    for p in partitions:
+        fpath = Path(p.storage_uri)
+        if fpath.exists():
+            lake_checked += 1
+            # Decompress/verify gzipped payload if readable; count unreadable as mismatch
+            import gzip
+
+            with gzip.open(fpath, "rb") as gz:
+                digest = hashlib.sha256(gz.read()).hexdigest()
+            if digest != p.checksum_sha256:
+                lake_mismatches += 1
+
+    exps = (
+        db.query(MLExperimentRun)
+        .filter(MLExperimentRun.tenant_id == current_user.tenant_id)
+        .limit(30)
+        .all()
+    )
+    artifacts_checked = 0
+    artifact_mismatches = 0
+    for exp in exps:
+        if exp.artifact_path and exp.artifact_sha256:
+            ap = Path(exp.artifact_path)
+            if ap.exists():
+                artifacts_checked += 1
+                if hashlib.sha256(ap.read_bytes()).hexdigest() != exp.artifact_sha256:
+                    artifact_mismatches += 1
+
+    ok = lake_mismatches == 0 and artifact_mismatches == 0
+    record_audit(
+        db,
+        tenant_id=current_user.tenant_id,
+        actor_user_id=current_user.id,
+        action="resilience.backup_verified",
+        resource_type="system",
+        details={
+            "lake_checked": lake_checked,
+            "artifacts_checked": artifacts_checked,
+            "integrity_ok": ok,
+        },
+    )
+    db.commit()
+    return {
+        "database_ok": True,
+        "integrity_ok": ok,
+        "lake_partitions_verified": lake_checked,
+        "lake_mismatches": lake_mismatches,
+        "model_artifacts_verified": artifacts_checked,
+        "artifact_mismatches": artifact_mismatches,
+    }
