@@ -16,6 +16,7 @@ from sqlalchemy import text
 from backend.app.api.v1.router import api_v1_router
 from backend.app.core.config import get_settings
 from backend.app.core.exceptions import register_exception_handlers
+from backend.app.core.governance import ApiGovernanceMiddleware
 from backend.app.core.logging import configure_logging, request_id_ctx
 from backend.app.core.metrics import HTTP_REQUEST_LATENCY_SECONDS, HTTP_REQUESTS_TOTAL
 from backend.app.core.rate_limit import RateLimitMiddleware
@@ -57,11 +58,12 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.add_middleware(RateLimitMiddleware)
+    app.add_middleware(ApiGovernanceMiddleware)
     register_exception_handlers(app)
 
     @app.middleware("http")
     async def observability_middleware(request: Request, call_next):
-        req_id = request.headers.get("X-Request-ID") or str(uuid4())
+        req_id = request.headers.get("X-Correlation-ID") or request.headers.get("X-Request-ID") or str(uuid4())
         request_id_ctx.set(req_id)
         start = time.perf_counter()
         response = await call_next(request)
@@ -70,6 +72,7 @@ def create_app() -> FastAPI:
         HTTP_REQUESTS_TOTAL.labels(method=request.method, path=path, status=str(response.status_code)).inc()
         HTTP_REQUEST_LATENCY_SECONDS.labels(method=request.method, path=path).observe(elapsed)
         response.headers["X-Request-ID"] = req_id
+        response.headers["X-Correlation-ID"] = req_id
         return response
 
     @app.get("/health", response_model=HealthResponse, tags=["System"])
