@@ -1,0 +1,9 @@
+# RFC-084: Profile msgpack vs orjson serialization in Redis cache (iteration 4)
+
+- **Domain**: `cache`
+- **Branch**: `pr/closed-084-cache`
+- **Status**: Closed after technical review
+
+## Summary
+
+Evaluated `cache` enhancement: Profile msgpack vs orjson serialization in Redis cache (iteration 4).
