@@ -56,6 +56,9 @@ describe("AgriCloud Enterprise Frontend", () => {
     fireEvent.click(screen.getByText(/AI Assistant, XAI & MLOps/i));
     expect(screen.getByText(/MLOps Model Registry/i)).toBeInTheDocument();
     expect(screen.getByText(/Explainable AI \(XAI\) & Model Retraining/i)).toBeInTheDocument();
+    expect(screen.getByText(/Multimodal Agricultural Intelligence & Holistic AI Recommendations/i)).toBeInTheDocument();
+    expect(screen.getByText(/Spatial CNN Leaf Vision & Occlusion Saliency/i)).toBeInTheDocument();
+    expect(screen.getByText(/ML Experiment Tracking & Rollback/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/Satellite & NDVI Analytics/i));
     expect(screen.getByText(/Cross-Field Vegetation Health Comparison/i)).toBeInTheDocument();

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_user, require_roles
+from backend.app.db.models.agriculture import Field
 from backend.app.db.models.iam import User
 from backend.app.db.models.intelligence import DriftReport, ModelVersion
 from backend.app.db.models.platform import DataLineageEdge, DatasetRecord
@@ -16,11 +17,19 @@ from backend.app.workers.task_runner import TASK_REGISTRY
 from data_engineering.kafka_adapters import AIRFLOW_DAG_REGISTRY, STREAM_BUS
 from data_engineering.lineage import LineageCycleError, LineageGraph
 from data_engineering.profiler import profile_dataset
+from ml.evaluation.model_selector import evaluate_all_seven_models
 from ml.mlops.benchmarking import benchmark_task_models
 from ml.mlops.drift import detect_feature_drift
-from ml.mlops.explainability import explain_prediction
+from ml.mlops.explainability import explain_prediction, find_counterfactual_adjustments
+from ml.mlops.model_manager import (
+    deploy_model_version,
+    list_tenant_experiments,
+    rollback_model_version,
+    run_tracked_experiment,
+)
 from ml.mlops.registry import list_registered_models_summary
 from ml.mlops.retraining import execute_retraining_workflow
+from ml.multimodal.fusion_pipeline import predict_multimodal_from_db
 
 router = APIRouter(tags=["25 & 26. MLOps & Data Engineering"])
 
@@ -125,6 +134,100 @@ def list_model_versions(
         }
         for r in rows
     ]
+
+
+@router.post("/mlops/experiments/run", status_code=201)
+def trigger_tracked_experiment(
+    experiment_name: str = Body(...),
+    model_name: str = Body(...),
+    seed: int = Body(default=42),
+    hyperparameters: Dict[str, Any] = Body(default_factory=dict),
+    auto_promote: bool = Body(default=False),
+    current_user: User = Depends(require_roles("admin", "researcher", "agronomist")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Run reproducible training with artifact serialization, SHA-256 tracking & experiment logging."""
+    try:
+        return run_tracked_experiment(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            experiment_name=experiment_name,
+            model_name=model_name,
+            seed=seed,
+            hyperparameters=hyperparameters,
+            auto_promote=auto_promote,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/mlops/experiments")
+def list_experiments(
+    model_name: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[Dict[str, Any]]:
+    """List tenant-scoped ML experiment runs with seeds, hyperparameters, and artifact digests."""
+    return list_tenant_experiments(db=db, tenant_id=current_user.tenant_id, model_name=model_name)
+
+
+@router.post("/mlops/models/{model_name}/deploy")
+def deploy_model(
+    model_name: str,
+    version: str = Body(..., embed=True),
+    _current_user: User = Depends(require_roles("admin", "researcher")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Promote a specific ModelVersion to active production champion."""
+    try:
+        return deploy_model_version(db=db, model_name=model_name, version=version)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/mlops/models/{model_name}/rollback")
+def rollback_model(
+    model_name: str,
+    target_version: str | None = Body(default=None, embed=True),
+    _current_user: User = Depends(require_roles("admin", "researcher")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Roll back production pointer to target_version or prior standby version."""
+    try:
+        return rollback_model_version(db=db, model_name=model_name, target_version=target_version)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/mlops/evaluation/suite")
+def get_seven_model_evaluation_suite(
+    _current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Return real holdout and TimeSeriesSplit CV evaluation metrics across all 7 predictive tasks."""
+    return evaluate_all_seven_models()
+
+
+@router.post("/mlops/explain/counterfactual")
+def explain_counterfactual(
+    features: Dict[str, float] = Body(default_factory=dict),
+    target_yield_gain_pct: float = Body(default=10.0),
+    _current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Find minimal actionable NDVI/Nitrogen/pH adjustments to reach target yield improvement."""
+    return find_counterfactual_adjustments(features=features, target_yield_gain_pct=target_yield_gain_pct)
+
+
+@router.post("/mlops/multimodal/predict/{field_id}")
+def predict_field_multimodal(
+    field_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Run 6-modality fusion inference grounded in Feature Store, Warehouse, Satellite, Soil, IoT & Market."""
+    fld = db.query(Field).filter(Field.id == field_id, Field.tenant_id == current_user.tenant_id).first()
+    if not fld:
+        raise HTTPException(status_code=404, detail="Field not found in tenant")
+    return predict_multimodal_from_db(db=db, tenant_id=current_user.tenant_id, field=fld)
 
 
 @router.get("/data-engineering/catalog")
