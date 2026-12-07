@@ -1,0 +1,57 @@
+{
+  "title": "AgriCloud Enterprise Deep Observability (Phase 8)",
+  "uid": "agricloud-ops-phase8",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API Request Rate",
+      "targets": [{"expr": "sum(rate(agricloud_http_requests_total[1m])) by (path)"}]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "P95 HTTP Latency (Seconds)",
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(agricloud_http_request_latency_seconds_bucket[5m])) by (le))"}]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "ML Inference Executions",
+      "targets": [{"expr": "sum(agricloud_ml_inference_total)"}]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "IoT Telemetry Readings Ingested",
+      "targets": [{"expr": "sum(agricloud_iot_readings_ingested_total)"}]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "DB Query P95 Latency (Seconds)",
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(agricloud_db_query_latency_seconds_bucket[5m])) by (le))"}]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Cache Hit Ratio",
+      "targets": [{"expr": "sum(agricloud_cache_events_total{result='hit'}) / clamp_min(sum(agricloud_cache_events_total), 1)"}]
+    },
+    {
+      "id": 7,
+      "type": "gauge",
+      "title": "Worker Queue & DLQ Depth",
+      "targets": [{"expr": "agricloud_worker_queue_depth"}]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Kafka Consumer Lag",
+      "targets": [{"expr": "agricloud_kafka_consumer_lag"}]
+    }
+  ]
+}
