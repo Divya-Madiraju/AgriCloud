@@ -57,6 +57,17 @@ from backend.app.db.models.supply_finance import (
     Supplier,
     SupplyOrder,
 )
+from backend.app.db.models.warehouse import (
+    DataLakePartition,
+    DataQualityReport,
+    DimCrop,
+    DimFarm,
+    DimField,
+    FactAgriObservation,
+    FeatureStoreRecord,
+    PipelineRun,
+    PipelineTaskRun,
+)
 
 __all__ = [
     "Tenant",
@@ -104,4 +115,13 @@ __all__ = [
     "AnalyticsReport",
     "WebhookEndpoint",
     "WebhookDelivery",
+    "DimFarm",
+    "DimField",
+    "DimCrop",
+    "FactAgriObservation",
+    "FeatureStoreRecord",
+    "DataLakePartition",
+    "DataQualityReport",
+    "PipelineRun",
+    "PipelineTaskRun",
 ]

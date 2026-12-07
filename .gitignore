@@ -42,6 +42,8 @@ frontend/dist-ssr/
 *.sqlite3
 data/raw/
 data/artifacts/
+data/lake/
+data/streams/
 mlruns/
 
 # Environment & Secrets
