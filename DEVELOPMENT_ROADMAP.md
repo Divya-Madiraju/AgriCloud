@@ -127,3 +127,16 @@
 - **PR-089 – PR-096**: Dockerfiles, Docker Compose (Postgres+PostGIS, Redis, MinIO, Kafka, MLflow, Prometheus, Grafana), Kubernetes & Helm charts, GitHub Actions CI/CD
 - **PR-097 – PR-101**: Locust load tests, query optimization, caching, DB indexing benchmarks
 - **PR-102 – PR-105**: Architecture docs, OpenAPI specs, operator runbooks, final engineering audit
+
+---
+
+## Checkpoint Status Through Phase 4
+- **Phase 1–3**: Core 30-module FastAPI backend, 44-table Alembic DB, 18 ML models, Data Profiler/Lineage, Integration Hub Webhooks & Connectors, React SaaS UI, Docker/K8s/Helm/CI.
+- **Phase 4 (Completed)**:
+  - XAI Shapley-style local attribution & counterfactual sensitivity (`ml/mlops/explainability.py`)
+  - 4-fold CV Multi-Algorithm Model Benchmarking (`ml/mlops/benchmarking.py`)
+  - Drift-gated retraining & DB model versioning (`ml/mlops/retraining.py`)
+  - Satellite SAVI/LAI indices, historical NDVI Z-score anomaly detection, multi-scene batch ingest & cross-field comparison (`backend/app/services/satellite_service.py`)
+  - IoT batch telemetry alerts, device status updates & live auto-irrigation summary (`backend/app/services/iot_service.py`)
+  - React SaaS `SatelliteAnalyticsView`, `IoTMonitoringView`, `PlatformAIView` XAI/benchmark/retrain panels + Playwright E2E spec (`frontend/e2e/agricloud.spec.ts`)
+- **Phase 5 (Next)**: Deep domain engines (Supply Chain routing, Insurance actuarial scoring, RAG vector store, Celery distributed broker integration), 500+ test expansion, Playwright E2E live execution, Docker Compose runtime smoke tests, and GitHub PR push.

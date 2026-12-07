@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Cpu, Radio, Send } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { Bot, Cpu, Sparkles, Send, RefreshCw } from "lucide-react";
 import { apiFetch } from "../api/client";
 import type { Field, MLModelInfo } from "../types/agricloud";
 
@@ -11,9 +12,21 @@ export const PlatformAIView: React.FC = () => {
 
   const [question, setQuestion] = useState("How should I optimize split nitrogen and drip irrigation?");
   const [answer, setAnswer] = useState<string | null>(null);
+  const [xaiRes, setXaiRes] = useState<{
+    predicted_label?: string;
+    feature_contributions: Record<string, number>;
+  } | null>(null);
+  const [benchRes, setBenchRes] = useState<{
+    champion: string;
+    leaderboard: Array<{ algorithm: string; metric_name: string; mean_score: number }>;
+  } | null>(null);
+  const [retrainMsg, setRetrainMsg] = useState<string | null>(null);
 
   const modelsQ = useQuery({ queryKey: ["mlops-models"], queryFn: () => apiFetch<MLModelInfo[]>("/mlops/models") });
-  const devicesQ = useQuery({ queryKey: ["iot-devices"], queryFn: () => apiFetch<Array<{ id: string; device_uid: string; device_type: string; battery_pct: number; status: string }>>("/iot/devices") });
+  const versionsQ = useQuery({
+    queryKey: ["mlops-versions"],
+    queryFn: () => apiFetch<Array<{ id: string; model_name: string; version: string; is_production: boolean }>>("/mlops/versions"),
+  });
 
   const askMut = useMutation({
     mutationFn: () =>
@@ -24,14 +37,46 @@ export const PlatformAIView: React.FC = () => {
     onSuccess: (res) => setAnswer(res.answer),
   });
 
-  const devMut = useMutation({
+  const xaiMut = useMutation({
     mutationFn: () =>
-      apiFetch("/iot/devices", {
+      apiFetch<{ predicted_label?: string; feature_contributions: Record<string, number> }>("/mlops/explain", {
         method: "POST",
-        body: JSON.stringify({ field_id: fieldId, device_uid: `NODE-${Date.now().toString().slice(-5)}`, device_type: "soil_moisture_probe" }),
+        body: JSON.stringify({
+          model_name: "crop_recommendation",
+          features: { N: 85, P: 48, K: 42, temperature_c: 24.5, humidity_pct: 82, ph: 6.4, rainfall_mm: 220 },
+        }),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["iot-devices"] }),
+    onSuccess: (res) => setXaiRes(res),
   });
+
+  const benchMut = useMutation({
+    mutationFn: () =>
+      apiFetch<{ champion: string; leaderboard: Array<{ algorithm: string; metric_name: string; mean_score: number }> }>(
+        "/mlops/benchmark",
+        { method: "POST", body: JSON.stringify({ task: "crop_recommendation" }) }
+      ),
+    onSuccess: (res) => setBenchRes(res),
+  });
+
+  const retrainMut = useMutation({
+    mutationFn: () =>
+      apiFetch<{ retrained: boolean; promoted: boolean; version?: string }>("/mlops/retrain", {
+        method: "POST",
+        body: JSON.stringify({
+          model_name: "crop_recommendation",
+          reference_values: [1, 2, 3, 4, 5, 6],
+          current_values: [25, 26, 27, 28, 29, 30],
+        }),
+      }),
+    onSuccess: (res) => {
+      setRetrainMsg(`Retrained=${String(res.retrained)}, Promoted=${String(res.promoted)}, Version=${res.version || "unchanged"}`);
+      qc.invalidateQueries({ queryKey: ["mlops-versions"] });
+    },
+  });
+
+  const xaiChart = xaiRes
+    ? Object.entries(xaiRes.feature_contributions).map(([feature, contribution]) => ({ feature, contribution }))
+    : [];
 
   return (
     <div className="space-y-6">
@@ -57,19 +102,50 @@ export const PlatformAIView: React.FC = () => {
 
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="font-semibold flex items-center gap-2"><Radio className="w-4 h-4 text-sky-500" /> IoT Field Sensors</h3>
-            <button onClick={() => devMut.mutate()} disabled={!fieldId} className="px-3 py-1.5 rounded-lg bg-sky-600 disabled:opacity-50 text-white text-xs font-medium">
-              + Provision Sensor
-            </button>
+            <h3 className="font-semibold flex items-center gap-2"><Sparkles className="w-4 h-4 text-amber-500" /> Explainable AI (XAI) & Model Retraining</h3>
+            <div className="flex gap-2">
+              <button onClick={() => xaiMut.mutate()} className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-medium">
+                Explain Crop AI
+              </button>
+              <button onClick={() => benchMut.mutate()} className="px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-medium">
+                Run CV Benchmark
+              </button>
+              <button onClick={() => retrainMut.mutate()} className="px-3 py-1.5 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs font-medium inline-flex items-center gap-1">
+                <RefreshCw className="w-3 h-3" /> Drift Retrain
+              </button>
+            </div>
           </div>
-          <div className="space-y-2">
-            {(devicesQ.data || []).map((d) => (
-              <div key={d.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 flex justify-between text-xs">
-                <span><strong>{d.device_uid}</strong> ({d.device_type})</span>
-                <span className="text-emerald-600 font-medium">{d.status} • {d.battery_pct}%</span>
-              </div>
-            ))}
-          </div>
+
+          {retrainMsg && <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-950/40 text-xs mb-2">{retrainMsg}</div>}
+          {xaiRes && (
+            <div className="h-40 mb-2">
+              <div className="text-xs text-slate-500 mb-1">Local Attribution Drivers for <strong>{xaiRes.predicted_label}</strong></div>
+              <ResponsiveContainer width="100%" height="85%">
+                <BarChart data={xaiChart}>
+                  <XAxis dataKey="feature" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Bar dataKey="contribution" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+          {benchRes && (
+            <div className="text-xs space-y-1">
+              <div>Champion Algorithm: <strong className="text-emerald-600">{benchRes.champion}</strong></div>
+              {benchRes.leaderboard.map((row) => (
+                <div key={row.algorithm} className="flex justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-800/70">
+                  <span>{row.algorithm}</span>
+                  <span className="font-semibold">{row.metric_name}: {row.mean_score}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {(versionsQ.data || []).length > 0 && (
+            <div className="mt-2 text-[11px] text-slate-500">
+              Persisted Versions: {versionsQ.data?.length} (Latest: {versionsQ.data?.[0]?.version})
+            </div>
+          )}
         </div>
       </div>
 

@@ -48,10 +48,17 @@ describe("AgriCloud Enterprise Frontend", () => {
     render(<App />);
     expect(screen.getAllByText(/Executive Overview/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Farms, Soil & Crop AI/i)).toBeInTheDocument();
-    expect(screen.getByText(/AI Assistant, IoT & MLOps/i)).toBeInTheDocument();
+    expect(screen.getByText(/AI Assistant, XAI & MLOps/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText(/AI Assistant, IoT & MLOps/i));
+    fireEvent.click(screen.getByText(/AI Assistant, XAI & MLOps/i));
     expect(screen.getByText(/MLOps Model Registry/i)).toBeInTheDocument();
+    expect(screen.getByText(/Explainable AI \(XAI\) & Model Retraining/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/Satellite & NDVI Analytics/i));
+    expect(screen.getByText(/Cross-Field Vegetation Health Comparison/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/IoT & Live Sensor Alerts/i));
+    expect(screen.getByText(/Real-Time Field IoT & Sensor Anomaly Console/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/Supply Chain & Equipment/i));
     expect(screen.getByText(/Verified Suppliers/i)).toBeInTheDocument();
@@ -61,5 +68,18 @@ describe("AgriCloud Enterprise Frontend", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Dark/i }));
     expect(useAuthStore.getState().darkMode).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /Logout/i }));
+    expect(useAuthStore.getState().user).toBeNull();
+  });
+
+  it("displays validation error for short password in registration form", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Launch Workspace/i }));
+    fireEvent.change(screen.getByPlaceholderText("Aarav Patel"), { target: { value: "Test Farmer" } });
+    fireEvent.change(screen.getByPlaceholderText("farmer@agricloud.io"), { target: { value: "test@agri.io" } });
+    fireEvent.change(screen.getByPlaceholderText("Min 8 characters"), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: /Create Account & Enter Cloud/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/at least 8 characters/i);
   });
 });

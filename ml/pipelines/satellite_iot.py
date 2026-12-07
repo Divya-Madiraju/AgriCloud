@@ -27,10 +27,16 @@ def compute_vegetation_indices(red: float, nir: float, blue: float, swir: float)
     else:
         land_class = "bare_soil_or_fallow"
 
+    savi = 1.5 * (nir - red) / max(1e-6, (nir + red + 0.5))
+    evi_clipped = float(np.clip(evi, -1.0, 1.0))
+    lai_estimate = float(np.clip(3.618 * evi_clipped - 0.118, 0.0, 8.0))
+
     return {
         "ndvi": round(float(np.clip(ndvi, -1.0, 1.0)), 4),
-        "evi": round(float(np.clip(evi, -1.0, 1.0)), 4),
+        "evi": round(evi_clipped, 4),
         "ndwi": round(float(np.clip(ndwi, -1.0, 1.0)), 4),
+        "savi": round(float(np.clip(savi, -1.0, 1.0)), 4),
+        "lai_estimate": round(lai_estimate, 2),
         "stress_index": round(stress_index, 4),
         "land_cover_class": land_class,
     }
