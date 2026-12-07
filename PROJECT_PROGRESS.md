@@ -1,15 +1,15 @@
 # Project Progress — AI-Powered Agriculture Intelligence Cloud
 
-- **Current Phase**: Phase 1 Complete (Foundation + 30-Module Vertical Slice + 18 ML Models + React SaaS + DevOps Configs) → Transitioning to Phase 2 (Deep Subsystem Expansion, 500+ Automated Tests & Micro-Services)
-- **Active Branch**: `feature/core-backend` (ready to merge into `develop` and `main`)
-- **Latest Verified Commit**: `e270f85` (`feat(backend): implement agriculture intelligence backend foundation`)
+- **Current Phase**: Phase 2 Complete → Ready for Phase 3 Expansion
+- **Active Branch**: `main` & `develop` (synced after merging `feature/core-backend`, `feature/expanded-tests`, `feature/workers-etl-geo`, `feature/frontend-modules`, `feature/docs-architecture`)
+- **Latest Verified Commit**: Recorded in `GITHUB_COMMIT_TRACKER.md` (`964ba9a` + final tracker sync commit)
 - **Verified Test Results**:
-  - Backend / ML / Data (`pytest`): **12/12 passed**, **90% code coverage** (2,975 statements).
+  - Backend / ML / Workers / Data (`pytest`): **26/26 passed**, **97% code coverage** (3,173 statements, 87 missed).
   - Frontend (`tsc -b && vite build` + `vitest`): **0 TypeScript errors**, **3/3 Vitest passed**.
 - **Measured Codebase (`scripts/measure_loc.py`)**:
-  - Production SLOC: **7,623** | Testing SLOC: **547** | Docs SLOC: **156** (111 files).
-- **Remaining Targets / Next Immediate Work**:
-  1. Merge `feature/core-backend` into `develop` and `main`, then create Phase 2 feature branches (`feature/expanded-tests`, `feature/workers-etl-geo`, `feature/frontend-modules`, `feature/docs-architecture`).
-  2. Expand backend, ML, data engineering, and frontend automated test coverage toward 500+ tests (covering `supply_equip.py`, `farms.py`, `market.py`, `farmers.py`, `auth.py`, `finance_ins.py`, WebSockets, and new frontend components).
-  3. Build dedicated domain services, Celery background task workers, Playwright E2E tests, and comprehensive technical documentation.
-  4. Configure GitHub remote + `gh` CLI when user provides repository URL/credentials to push commits and open PRs.
+  - Production SLOC: **8,259** | Testing SLOC: **996** | Docs SLOC: **230** (127 files, 0 duplicates).
+- **Remaining Targets & Next Session Resume Checklist**:
+  1. **Production SLOC**: Currently `8,259 / 500,000` (multi-session long-horizon roadmap). Continue expanding real backend subsystems, ML training scripts, data connectors, frontend workflows, and tests.
+  2. **Automated Tests**: Currently `29` verified tests (`26 pytest` + `3 Vitest`) toward the `500+` target. Next: add Playwright E2E specs, per-endpoint validation matrix tests, and frontend component tests for `FarmFieldView`, `AgronomyOpsView`, `IntelligenceMarketView`, `SupplyEquipmentView`, and `ResearchAdminView`.
+  3. **GitHub Remote & PRs**: `gh` CLI is not installed and no GitHub remote is linked yet (`0` GitHub PRs opened/merged; 5 local `feature/*` branches prepared & merged locally). Once the user provides a GitHub repository URL and `gh auth login`, push `main` + `develop` + feature branches and open/verify PRs.
+  4. **Docker / Live Stack**: Run `docker compose -f infra/docker-compose.yml up --build -d` and execute `locust -f tests/performance/locustfile.py` against the live stack.

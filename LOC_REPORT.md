@@ -4,24 +4,24 @@
 
 - **Measurement Timestamp**: 2026-12-07
 - **Target Production SLOC**: 500,000+ (multi-session roadmap target)
-- **Measured Production SLOC**: **7,623**
-- **Measured Testing SLOC**: **547**
-- **Measured Documentation SLOC**: **156**
-- **Total Files Counted**: **111**
+- **Measured Production SLOC**: **8,259**
+- **Measured Testing SLOC**: **996**
+- **Measured Documentation SLOC**: **230**
+- **Total Files Counted**: **127**
 
 ## Category Breakdown
 
 | Category | Files | SLOC | Raw Lines | Duplicates Skipped |
 |---|---:|---:|---:|---:|
-| Frontend (`frontend/`) | 19 | 1,352 | 1,451 | 0 |
-| Backend (`backend/`) | 53 | 3,971 | 4,766 | 0 |
+| Frontend (`frontend/`) | 22 | 1,691 | 1,818 | 0 |
+| Backend (`backend/`) | 56 | 4,175 | 5,011 | 0 |
 | AI/ML (`ml/`) | 14 | 1,072 | 1,274 | 0 |
-| Data Engineering (`data_engineering/`) | 4 | 163 | 201 | 0 |
-| Infrastructure (`infra/`, `k8s/`, `helm/`, `.github/`) | 9 | 202 | 218 | 0 |
+| Data Engineering (`data_engineering/`) | 6 | 256 | 315 | 0 |
+| Infrastructure (`infra/`, `k8s/`, `helm/`, `.github/`) | 9 | 202 | 219 | 0 |
 | Database & Migrations (`backend/alembic/`) | 2 | 863 | 888 | 0 |
-| **Subtotal Production SLOC** | **101** | **7,623** | **8,798** | **0** |
-| Testing (`tests/`, `frontend/src/test/`) | 7 | 547 | 682 | 0 |
-| Documentation (`*.md`) | 3 | 156 | 187 | 0 |
+| **Subtotal Production SLOC** | **109** | **8,259** | **9,525** | **0** |
+| Testing (`tests/`, `frontend/src/test/`) | 11 | 996 | 1,253 | 0 |
+| Documentation (`*.md`, `docs/*.md`) | 7 | 230 | 275 | 0 |
 
 ## Gap to 500,000+ Target
-- Current Production SLOC: `7,623 / 500,000` (`1.52%`) — Phase 1 vertical slice and 30-module foundation complete; expanding into deeper microservices, domain engines, ETL connectors, UI workspaces, and comprehensive test/docs suites across Phase 2+.
+- Current Production SLOC: `8,259 / 500,000` (`1.65%`) — Phases 1 & 2 complete; continuing multi-session expansion across domain engines, connectors, tests, and UI modules.
