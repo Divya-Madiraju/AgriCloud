@@ -152,4 +152,12 @@
   - Historical Star-Schema Warehouse (`DimFarm`, `DimField`, `DimCrop`, `FactAgriObservation`) & OLAP Rollups (`data_engineering/warehouse/etl_warehouse.py`, Alembic `b0cb4be297f7`, 54 total ORM tables)
   - Versioned Online & Offline Agricultural Feature Store (`data_engineering/feature_store/store.py`)
   - Data Platform REST API (`/api/v1/data-platform/*`), React `DataEngineeringView.tsx` (`Big Data & Lakehouse` tab), and `docs/DATA_ENGINEERING.md`
-- **Phase 7+ (Long-Horizon Continuation)**: Expand toward `500,000+` Production SLOC, `500+` automated tests, live Playwright E2E execution against running dev servers, live Docker Compose + Kafka + Airflow runtime boot once Docker Desktop daemon is active, and GitHub PR creation once remote & `gh` auth are configured.
+- **Phase 7 (Completed)**:
+  - Multimodal 6-Domain Fusion Pipeline integrating Satellite, Weather, Soil, IoT, Crop History & Market Data via Phase 6 Feature Store & Warehouse (`ml/multimodal/fusion_pipeline.py`)
+  - Leakage-Safe `TimeSeriesSplit` Commodity Lag Evaluation, 7-Model Benchmark Suite & SHA-256 `joblib` Artifact Serialization (`ml/evaluation/model_selector.py`)
+  - Production Computer Vision (`SpatialLeafCNN`) with Image Validation, Deterministic Augmentation, Precision/Recall/F1/Confusion Matrix, Calibration Certainty & 8x8 Spatial Occlusion Saliency (`ml/vision/disease_vision_pipeline.py`, `POST /api/v1/disease/analyze-explain`)
+  - MLOps Experiment Tracking (`MLExperimentRun` + `TenantKnowledgeDoc`, Alembic `8db74d1b1d46`, 56 ORM tables), Production Deploy & One-Click Rollback (`ml/mlops/model_manager.py`)
+  - Expanded XAI across Multimodal & Weather Models + Minimal Counterfactual Yield Search (`ml/mlops/explainability.py`)
+  - Unified 6-Domain Holistic AI Recommendation Engine (`backend/app/services/recommendation_service.py`) & Tenant-Isolated Grounded RAG Assistant with Safe Abstention (`backend/app/services/rag_service.py`)
+  - Upgraded AI Studio Console (`frontend/src/components/PlatformAIView.tsx`) & Architecture Guide (`docs/PHASE7_AI_INTELLIGENCE.md`)
+- **Phase 8+ (Long-Horizon Continuation)**: Expand toward `500,000+` Production SLOC, `500+` automated tests, live Playwright E2E execution against running dev servers, live Docker Compose + Kafka + Airflow runtime boot once Docker Desktop daemon is active, and GitHub PR creation once remote & `gh` auth are configured.
