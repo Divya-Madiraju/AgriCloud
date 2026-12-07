@@ -10,6 +10,7 @@ from backend.app.api.v1 import (
     crops,
     data_mlops,
     disease_pest,
+    enterprise_analytics,
     farmers,
     farms,
     finance_ins,
@@ -43,4 +44,5 @@ api_v1_router.include_router(ai_assistant.router)
 api_v1_router.include_router(iot.router)
 api_v1_router.include_router(data_mlops.router)
 api_v1_router.include_router(integrations.router)
+api_v1_router.include_router(enterprise_analytics.router)
 api_v1_router.include_router(research_admin.router)

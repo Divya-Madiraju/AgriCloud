@@ -2,17 +2,28 @@
 
 from __future__ import annotations
 
+from typing import Any, Dict, List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_user, require_roles
 from backend.app.db.models.agriculture import Farm, Field, SoilSample
-from backend.app.db.models.iam import User
+from backend.app.db.models.iam import Tenant, User
 from backend.app.db.models.intelligence import YieldPrediction
 from backend.app.db.models.platform import AnalyticsReport, IoTDevice, Notification, ResearchExperiment
 from backend.app.db.session import get_db
 from backend.app.schemas.domain import ExperimentCreate
+from backend.app.services.audit_service import record_audit
+from backend.app.services.enterprise_admin_service import (
+    PLAN_QUOTAS,
+    build_admin_executive_report,
+    compute_tenant_usage_summary,
+    get_or_create_subscription,
+    get_permissions_matrix,
+)
 from backend.app.services.report_service import format_report_csv, format_report_markdown
 
 router = APIRouter(tags=["20, 21, 22, 24. Notifications, Reports, Research & Admin"])
@@ -122,3 +133,131 @@ def admin_console_overview(
             for u in users
         ],
     }
+
+
+class OrganizationUpdateRequest(BaseModel):
+    name: Optional[str] = PydanticField(default=None, min_length=2, max_length=150)
+    region: Optional[str] = PydanticField(default=None, min_length=2, max_length=80)
+    plan_tier: Optional[str] = PydanticField(default=None, pattern="^(starter|professional|enterprise)$")
+
+
+@router.patch("/notifications/{notification_id}/read")
+def mark_notification_read(
+    notification_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    notif = db.query(Notification).filter(
+        Notification.id == notification_id,
+        Notification.tenant_id == current_user.tenant_id,
+    ).first()
+    if not notif:
+        raise HTTPException(status_code=404, detail="Notification not found in tenant")
+    notif.is_read = True
+    db.commit()
+    return {"id": notif.id, "is_read": notif.is_read}
+
+
+@router.post("/notifications/mark-all-read")
+def mark_all_notifications_read(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, int]:
+    updated = (
+        db.query(Notification)
+        .filter(Notification.tenant_id == current_user.tenant_id, Notification.is_read.is_(False))
+        .update({"is_read": True})
+    )
+    db.commit()
+    return {"marked_read": int(updated)}
+
+
+@router.get("/admin/organization")
+def get_organization_profile(
+    current_user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    tenant = db.query(Tenant).filter(Tenant.id == current_user.tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    return {
+        "id": tenant.id,
+        "name": tenant.name,
+        "slug": tenant.slug,
+        "region": tenant.region,
+        "plan_tier": tenant.plan_tier,
+        "is_active": tenant.is_active,
+    }
+
+
+@router.patch("/admin/organization")
+def update_organization_profile(
+    payload: OrganizationUpdateRequest,
+    current_user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    tenant = db.query(Tenant).filter(Tenant.id == current_user.tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    if payload.name is not None:
+        tenant.name = payload.name
+    if payload.region is not None:
+        tenant.region = payload.region
+    if payload.plan_tier is not None:
+        tenant.plan_tier = payload.plan_tier
+        sub = get_or_create_subscription(db, tenant)
+        limits = PLAN_QUOTAS[payload.plan_tier]
+        sub.plan_tier = payload.plan_tier
+        sub.max_users = limits["max_users"]
+        sub.max_farms = limits["max_farms"]
+        sub.max_iot_devices = limits["max_iot_devices"]
+        sub.monthly_api_quota = limits["monthly_api_quota"]
+
+    record_audit(
+        db,
+        tenant_id=tenant.id,
+        actor_user_id=current_user.id,
+        action="organization.updated",
+        resource_type="tenant",
+        resource_id=tenant.id,
+        details=payload.model_dump(exclude_none=True),
+    )
+    db.commit()
+    db.refresh(tenant)
+    return {
+        "id": tenant.id,
+        "name": tenant.name,
+        "region": tenant.region,
+        "plan_tier": tenant.plan_tier,
+        "is_active": tenant.is_active,
+    }
+
+
+@router.get("/admin/subscription-usage")
+def get_subscription_usage(
+    current_user: User = Depends(require_roles("admin", "business", "analyst")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    tenant = db.query(Tenant).filter(Tenant.id == current_user.tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    return compute_tenant_usage_summary(db=db, tenant=tenant)
+
+
+@router.get("/admin/permissions-matrix")
+def list_permissions_matrix(
+    _current_user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> List[Dict[str, Any]]:
+    return get_permissions_matrix(db=db)
+
+
+@router.get("/admin/executive-report")
+def get_admin_executive_report(
+    current_user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    tenant = db.query(Tenant).filter(Tenant.id == current_user.tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    return build_admin_executive_report(db=db, tenant=tenant)

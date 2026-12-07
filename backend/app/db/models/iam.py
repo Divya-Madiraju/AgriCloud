@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.db.base import Base, TenantMixin, TimestampMixin, new_uuid, utcnow
@@ -127,3 +127,17 @@ class AuditLog(Base, TenantMixin):
     ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class TenantSubscription(Base, TimestampMixin, TenantMixin):
+    __tablename__ = "tenant_subscriptions"
+    __table_args__ = (UniqueConstraint("tenant_id", name="uq_subscription_tenant"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    plan_tier: Mapped[str] = mapped_column(String(40), default="enterprise", nullable=False)
+    max_users: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    max_farms: Mapped[int] = mapped_column(Integer, default=250, nullable=False)
+    max_iot_devices: Mapped[int] = mapped_column(Integer, default=1000, nullable=False)
+    monthly_api_quota: Mapped[int] = mapped_column(Integer, default=500000, nullable=False)
+    api_calls_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="active", nullable=False)

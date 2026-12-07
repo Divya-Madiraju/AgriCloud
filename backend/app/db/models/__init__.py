@@ -16,6 +16,7 @@ from backend.app.db.models.iam import (
     Role,
     RolePermission,
     Tenant,
+    TenantSubscription,
     User,
 )
 from backend.app.db.models.intelligence import (
@@ -59,6 +60,7 @@ from backend.app.db.models.supply_finance import (
 
 __all__ = [
     "Tenant",
+    "TenantSubscription",
     "Role",
     "Permission",
     "RolePermission",
