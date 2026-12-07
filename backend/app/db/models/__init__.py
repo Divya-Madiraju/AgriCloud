@@ -43,6 +43,8 @@ from backend.app.db.models.platform import (
     Notification,
     ResearchExperiment,
     SensorReading,
+    WebhookDelivery,
+    WebhookEndpoint,
 )
 from backend.app.db.models.supply_finance import (
     EquipmentAsset,
@@ -98,4 +100,6 @@ __all__ = [
     "Notification",
     "KnowledgeArticle",
     "AnalyticsReport",
+    "WebhookEndpoint",
+    "WebhookDelivery",
 ]
