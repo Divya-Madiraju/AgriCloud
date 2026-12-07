@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Deque, Dict, Tuple
+from typing import Deque, Dict, List, Tuple
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from backend.app.core.config import get_settings
+
+ACTIVE_LIMITERS: List["InMemoryRateLimiter"] = []
 
 
 class InMemoryRateLimiter:
@@ -22,6 +25,12 @@ class InMemoryRateLimiter:
         self.window_seconds = window_seconds
         self._buckets: Dict[str, Deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
+        ACTIVE_LIMITERS.append(self)
+
+    def clear(self) -> None:
+        """Reset all tracked sliding-window buckets."""
+        with self._lock:
+            self._buckets.clear()
 
     def allow(self, key: str) -> Tuple[bool, int]:
         now = time.monotonic()
@@ -50,8 +59,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next) -> Response:
         client_ip = request.client.host if request.client else "unknown"
+        auth_header = request.headers.get("Authorization", "")
+        rate_key = (
+            f"{client_ip}:{hashlib.sha256(auth_header.encode('utf-8')).hexdigest()[:12]}"
+            if auth_header
+            else client_ip
+        )
         if request.url.path not in {"/health", "/metrics"}:
-            allowed, retry_after = self.limiter.allow(client_ip)
+            allowed, retry_after = self.limiter.allow(rate_key)
             if not allowed:
                 return JSONResponse(
                     status_code=429,
