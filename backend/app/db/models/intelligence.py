@@ -109,3 +109,21 @@ class DriftReport(Base, TimestampMixin, TenantMixin):
     drift_detected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     retrain_triggered: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class MLExperimentRun(Base, TimestampMixin, TenantMixin):
+    __tablename__ = "ml_experiment_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    experiment_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    model_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    algorithm: Mapped[str] = mapped_column(String(80), nullable=False)
+    version: Mapped[str] = mapped_column(String(48), nullable=False)
+    random_seed: Mapped[int] = mapped_column(Integer, default=42, nullable=False)
+    hyperparameters: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    dataset_provenance: Mapped[str] = mapped_column(String(120), default="synthetic_agronomic_simulation", nullable=False)
+    artifact_path: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    artifact_sha256: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="completed", nullable=False)
+    duration_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)

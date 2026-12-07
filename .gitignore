@@ -44,7 +44,9 @@ data/raw/
 data/artifacts/
 data/lake/
 data/streams/
+data/models/
 mlruns/
+*.tsbuildinfo
 
 # Environment & Secrets
 .env

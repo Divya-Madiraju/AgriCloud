@@ -101,6 +101,20 @@ class KnowledgeArticle(Base, TimestampMixin):
     tags: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
 
+class TenantKnowledgeDoc(Base, TimestampMixin, TenantMixin):
+    __tablename__ = "tenant_knowledge_docs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    slug: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(160), default="tenant_agronomy_manual", nullable=False)
+    verified_by: Mapped[str] = mapped_column(String(120), default="agronomist", nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    tags: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
 class AnalyticsReport(Base, TimestampMixin, TenantMixin):
     __tablename__ = "analytics_reports"
 
