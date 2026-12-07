@@ -15,10 +15,12 @@ import {
   Sun,
   LogOut,
   Bell,
+  Database,
 } from "lucide-react";
 import { apiFetch } from "./api/client";
 import { AuthPanel } from "./components/AuthPanel";
 import { AgronomyOpsView } from "./components/AgronomyOpsView";
+import { DataEngineeringView } from "./components/DataEngineeringView";
 import { EnterprisePortfolioView } from "./components/EnterprisePortfolioView";
 import { FarmFieldView } from "./components/FarmFieldView";
 import { GeoMapView } from "./components/GeoMapView";
@@ -34,7 +36,7 @@ import type { Farm, Field } from "./types/agricloud";
 
 const queryClient = new QueryClient();
 
-type TabId = "overview" | "enterprise" | "farms" | "agronomy" | "satellite" | "iot" | "markets" | "supply" | "platform" | "research";
+type TabId = "overview" | "enterprise" | "farms" | "agronomy" | "satellite" | "iot" | "markets" | "supply" | "platform" | "lakehouse" | "research";
 
 const DashboardShell: React.FC = () => {
   const qc = useQueryClient();
@@ -64,6 +66,7 @@ const DashboardShell: React.FC = () => {
     { id: "markets", label: "Yield, Market & Finance", icon: TrendingUp },
     { id: "supply", label: "Supply Chain & Equipment", icon: Truck },
     { id: "platform", label: "AI Assistant, XAI & MLOps", icon: Bot },
+    { id: "lakehouse", label: "Big Data & Lakehouse", icon: Database },
     { id: "research", label: "Research, Data & Admin", icon: FlaskConical },
   ];
 
@@ -197,6 +200,7 @@ const DashboardShell: React.FC = () => {
         {activeTab === "markets" && <IntelligenceMarketView />}
         {activeTab === "supply" && <SupplyEquipmentView />}
         {activeTab === "platform" && <PlatformAIView />}
+        {activeTab === "lakehouse" && <DataEngineeringView />}
         {activeTab === "research" && <ResearchAdminView />}
       </main>
     </div>

@@ -69,6 +69,9 @@ describe("AgriCloud Enterprise Frontend", () => {
     fireEvent.click(screen.getByText(/Research, Data & Admin/i));
     expect(screen.getByText(/Research Trial Workspace/i)).toBeInTheDocument();
 
+    fireEvent.click(screen.getByText(/Big Data & Lakehouse/i));
+    expect(screen.getByText(/Big Data Lakehouse, Streaming & Pipeline Orchestration/i)).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: /Dark/i }));
     expect(useAuthStore.getState().darkMode).toBe(true);
 
