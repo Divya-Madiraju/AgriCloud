@@ -22,3 +22,15 @@
 | 16 | `76f584f` | `develop` | `merge` | `merge(feature/phase3-integration-hub): integrate Module 26 webhooks and external connectors` | Local Only |
 | 17 | `9db8e3b` | `feature/phase3-validation-matrix-tests` | `test` | `test(security,validation): add 8-role RBAC matrix, GeoJSON/schema bounds, and pagination tests` | Local Only |
 | 18 | `a1a3edb` | `develop` | `merge` | `merge(feature/phase3-validation-matrix-tests): expand automated test suite to 51 pytest cases` | Local Only |
+| 19 | `bbd32af` | `develop` | `docs` | `docs(progress): update Phase 3 LOC, test, integration, and Git trackers` | Local Only |
+| 20 | `ec724e4` | `main` | `release` | `release(phase-3): merge Integration Hub webhooks, connectors, and 51-test suite` | Local Only |
+| 21 | `14c237e` | `feature/phase4-xai-mlops-experiments` | `feat` | `feat(mlops,xai): add local SHAP-style attributions, CV model benchmark, and drift-gated retraining` | Local Only |
+| 22 | `0a38393` | `develop` | `merge` | `merge(feature/phase4-xai-mlops-experiments): integrate Phase 4A XAI and MLOps workflows` | Local Only |
+| 23 | `22bd24b` | `feature/phase4-satellite-timeseries` | `feat` | `feat(satellite): add SAVI/LAI indices, historical NDVI anomaly detection, and field comparison` | Local Only |
+| 24 | `7fc1dab` | `develop` | `merge` | `merge(feature/phase4-satellite-timeseries): integrate Phase 4B satellite analytics` | Local Only |
+| 25 | `09e29de` | `feature/phase4-iot-realtime-alerts` | `feat` | `feat(iot): add batch telemetry alerts, device updates, and field IoT auto-irrigation summary` | Local Only |
+| 26 | `8e84105` | `develop` | `merge` | `merge(feature/phase4-iot-realtime-alerts): integrate Phase 4C IoT intelligence` | Local Only |
+| 27 | `14582d1` | `feature/phase4-frontend-intelligence` | `feat` | `feat(frontend): add Satellite NDVI, Live IoT, XAI attribution charts, and Playwright E2E spec` | Local Only |
+| 28 | `cd6e86e` | `develop` | `merge` | `merge(feature/phase4-frontend-intelligence): integrate Phase 4D SaaS dashboards and tests` | Local Only |
+| 29 | `ea1cb40` | `feature/phase4-tests-and-rate-limit` | `test` | `test(ml,security): add multi-crop/disease/weather matrix and per-token rate-limiter isolation` | Local Only |
+| 30 | `2f071c8` | `develop` | `merge` | `merge(feature/phase4-tests-and-rate-limit): achieve 94 passing pytest cases at 97% coverage` | Local Only |

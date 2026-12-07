@@ -15,3 +15,8 @@
 | PR-005 | `feature/docs-architecture` | docs(arch,security,mlops): architecture, security, MLOps, and deployment runbooks | Merged locally (`964ba9a`) | Not on GitHub (no remote) |
 | PR-006 | `feature/phase3-integration-hub` | feat(integrations): Module 26 signed webhook hub, weather/market connectors, and migration | Merged locally (`76f584f`) | Not on GitHub (no remote) |
 | PR-007 | `feature/phase3-validation-matrix-tests` | test(security,validation): 8-role RBAC matrix, GeoJSON/schema bounds, and pagination tests | Merged locally (`a1a3edb`) | Not on GitHub (no remote) |
+| PR-008 | `feature/phase4-xai-mlops-experiments` | feat(mlops,xai): local SHAP-style attributions, CV model benchmark, and drift-gated retraining | Merged locally (`0a38393`) | Not on GitHub (no remote) |
+| PR-009 | `feature/phase4-satellite-timeseries` | feat(satellite): SAVI/LAI indices, historical NDVI anomaly detection, and field comparison | Merged locally (`7fc1dab`) | Not on GitHub (no remote) |
+| PR-010 | `feature/phase4-iot-realtime-alerts` | feat(iot): batch telemetry alerts, device updates, and field IoT auto-irrigation summary | Merged locally (`8e84105`) | Not on GitHub (no remote) |
+| PR-011 | `feature/phase4-frontend-intelligence` | feat(frontend): Satellite NDVI, Live IoT, XAI attribution charts, and Playwright E2E spec | Merged locally (`cd6e86e`) | Not on GitHub (no remote) |
+| PR-012 | `feature/phase4-tests-and-rate-limit` | test(ml,security): multi-crop/disease/weather matrix and per-token rate-limiter isolation | Merged locally (`2f071c8`) | Not on GitHub (no remote) |
