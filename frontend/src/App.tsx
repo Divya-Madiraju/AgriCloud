@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Sprout,
@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Satellite,
   Radio,
+  Building2,
   Moon,
   Sun,
   LogOut,
@@ -18,6 +19,7 @@ import {
 import { apiFetch } from "./api/client";
 import { AuthPanel } from "./components/AuthPanel";
 import { AgronomyOpsView } from "./components/AgronomyOpsView";
+import { EnterprisePortfolioView } from "./components/EnterprisePortfolioView";
 import { FarmFieldView } from "./components/FarmFieldView";
 import { GeoMapView } from "./components/GeoMapView";
 import { IntelligenceMarketView } from "./components/IntelligenceMarketView";
@@ -32,18 +34,29 @@ import type { Farm, Field } from "./types/agricloud";
 
 const queryClient = new QueryClient();
 
-type TabId = "overview" | "farms" | "agronomy" | "satellite" | "iot" | "markets" | "supply" | "platform" | "research";
+type TabId = "overview" | "enterprise" | "farms" | "agronomy" | "satellite" | "iot" | "markets" | "supply" | "platform" | "research";
 
 const DashboardShell: React.FC = () => {
+  const qc = useQueryClient();
   const { user, logout, darkMode, toggleDarkMode } = useAuthStore();
   const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [showNotifs, setShowNotifs] = useState(false);
 
   const farmsQ = useQuery({ queryKey: ["farms"], queryFn: () => apiFetch<{ items: Farm[]; total: number }>("/farms") });
   const fieldsQ = useQuery({ queryKey: ["fields"], queryFn: () => apiFetch<{ items: Field[]; total: number }>("/fields") });
-  const notifQ = useQuery({ queryKey: ["notifications"], queryFn: () => apiFetch<Array<{ id: string; title: string }>>("/notifications") });
+  const notifQ = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => apiFetch<Array<{ id: string; title: string; message: string; is_read: boolean }>>("/notifications"),
+  });
+
+  const markAllReadMut = useMutation({
+    mutationFn: () => apiFetch("/notifications/mark-all-read", { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
+  });
 
   const navItems: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: "overview", label: "Executive Overview", icon: LayoutDashboard },
+    { id: "enterprise", label: "Enterprise Portfolio", icon: Building2 },
     { id: "farms", label: "Farms, Soil & Crop AI", icon: Sprout },
     { id: "agronomy", label: "Weather, Disease & Irrigation", icon: CloudSun },
     { id: "satellite", label: "Satellite & NDVI Analytics", icon: Satellite },
@@ -120,11 +133,32 @@ const DashboardShell: React.FC = () => {
               Tenant: {user?.tenant_id.slice(0, 8)} • Region: {user?.region}
             </p>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+          <button
+            onClick={() => setShowNotifs((v) => !v)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs hover:border-emerald-500"
+          >
             <Bell className="w-3.5 h-3.5 text-amber-500" />
-            <span>{notifQ.data?.length ?? 0} Alerts</span>
-          </div>
+            <span>{(notifQ.data || []).filter((n) => !n.is_read).length} Unread Alerts</span>
+          </button>
         </header>
+
+        {showNotifs && (
+          <div className="mb-6 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+            <div className="flex justify-between items-center mb-2">
+              <strong>Notifications Center</strong>
+              <button onClick={() => markAllReadMut.mutate()} className="text-emerald-600 hover:underline">Mark All Read</button>
+            </div>
+            {(notifQ.data || []).length === 0 ? (
+              <div className="text-slate-500">No alerts recorded.</div>
+            ) : (
+              (notifQ.data || []).slice(0, 5).map((n) => (
+                <div key={n.id} className="py-1 border-b border-slate-100 dark:border-slate-800">
+                  <strong>{n.title}</strong> — {n.message}
+                </div>
+              ))
+            )}
+          </div>
+        )}
 
         {activeTab === "overview" && (
           <div className="space-y-6">
@@ -150,6 +184,7 @@ const DashboardShell: React.FC = () => {
             <GeoMapView />
           </div>
         )}
+        {activeTab === "enterprise" && <EnterprisePortfolioView />}
         {activeTab === "farms" && (
           <div className="space-y-6">
             <FarmFieldView />

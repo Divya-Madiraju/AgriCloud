@@ -27,6 +27,21 @@ export const ResearchAdminView: React.FC = () => {
     enabled: role === "admin",
     queryFn: () => apiFetch<{ user_count: number; users: Array<{ id: string; email: string; role_name: string }> }>("/admin/overview"),
   });
+  const usageQ = useQuery({
+    queryKey: ["admin-usage"],
+    enabled: ["admin", "business", "analyst"].includes(role || ""),
+    queryFn: () =>
+      apiFetch<{
+        organization_name: string;
+        plan_tier: string;
+        quotas: Record<string, { used: number; limit: number; pct: number }>;
+      }>("/admin/subscription-usage"),
+  });
+  const matrixQ = useQuery({
+    queryKey: ["admin-matrix"],
+    enabled: role === "admin",
+    queryFn: () => apiFetch<Array<{ role: string; permissions: string[] }>>("/admin/permissions-matrix"),
+  });
 
   const createExp = useMutation({
     mutationFn: () =>
@@ -124,6 +139,22 @@ export const ResearchAdminView: React.FC = () => {
                   <span className="capitalize font-semibold">{u.role_name}</span>
                 </div>
               ))}
+              {usageQ.data && (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+                  <div className="font-semibold">Org: {usageQ.data.organization_name} ({usageQ.data.plan_tier})</div>
+                  {Object.entries(usageQ.data.quotas).map(([k, q]) => (
+                    <div key={k} className="flex justify-between text-[11px]">
+                      <span className="capitalize">{k}</span>
+                      <span>{q.used} / {q.limit} ({q.pct}%)</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(matrixQ.data || []).length > 0 && (
+                <div className="pt-2 text-[11px] text-slate-500">
+                  RBAC Roles Configured: {matrixQ.data?.length}
+                </div>
+              )}
             </div>
           )}
         </div>
