@@ -4,4 +4,5 @@
 
 | # | Commit Hash | Branch | Type | Message | Remote Status |
 |---|---|---|---|---|---|
-| 0 | Pending | `main` | `chore` | Initial foundation commit | Local Only |
+| 1 | `c2f26a5` | `main` | `chore` | `chore(arch): initialize project foundation, roadmap, trackers, and LOC script` | Local Only |
+| 2 | `e270f85` | `feature/core-backend` | `feat` | `feat(backend): implement agriculture intelligence backend foundation` | Local Only |

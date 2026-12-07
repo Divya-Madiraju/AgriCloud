@@ -8,4 +8,4 @@
 
 | PR ID | Branch | Title | Status | GitHub PR # / URL |
 |---|---|---|---|---|
-| PR-001 | `feature/arch-foundation` | feat(arch): initialize core architecture, roadmap, and LOC measurement | Pending | Not on GitHub (no remote) |
+| PR-001 | `feature/core-backend` | feat(platform): core FastAPI backend, 42-table DB, 18 ML models, data pipelines, React SaaS & DevOps | Ready locally (tests passing) | Not on GitHub (no remote) |
