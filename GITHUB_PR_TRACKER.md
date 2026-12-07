@@ -13,3 +13,5 @@
 | PR-003 | `feature/workers-etl-geo` | feat(workers,data): background task runner, dataset profiler, lineage DAG, and report exports | Merged locally (`57c0f32`) | Not on GitHub (no remote) |
 | PR-004 | `feature/frontend-modules` | feat(frontend): Supply Chain, Equipment, Research, Admin, and Geospatial Polygon Map views | Merged locally (`0f0ef77`) | Not on GitHub (no remote) |
 | PR-005 | `feature/docs-architecture` | docs(arch,security,mlops): architecture, security, MLOps, and deployment runbooks | Merged locally (`964ba9a`) | Not on GitHub (no remote) |
+| PR-006 | `feature/phase3-integration-hub` | feat(integrations): Module 26 signed webhook hub, weather/market connectors, and migration | Merged locally (`76f584f`) | Not on GitHub (no remote) |
+| PR-007 | `feature/phase3-validation-matrix-tests` | test(security,validation): 8-role RBAC matrix, GeoJSON/schema bounds, and pagination tests | Merged locally (`a1a3edb`) | Not on GitHub (no remote) |

@@ -16,3 +16,9 @@
 | 10 | `0f0ef77` | `develop` | `merge` | `merge(feature/frontend-modules): integrate expanded SaaS UI workspaces` | Local Only |
 | 11 | `c5ada52` | `feature/docs-architecture` | `docs` | `docs(arch,security,mlops): add architecture, security, MLOps, and deployment runbooks` | Local Only |
 | 12 | `964ba9a` | `develop` | `merge` | `merge(feature/docs-architecture): integrate technical documentation suite` | Local Only |
+| 13 | `1ec5c60` | `develop` | `docs` | `docs(progress): update Phase 2 LOC, test, integration, and Git trackers` | Local Only |
+| 14 | `b60ed50` | `main` | `release` | `release(phase-2): merge integrated 30-module platform, 18 ML models, UI, and 97% test coverage` | Local Only |
+| 15 | `86253a2` | `feature/phase3-integration-hub` | `feat` | `feat(integrations): add signed webhook hub, weather/market connectors, and migration` | Local Only |
+| 16 | `76f584f` | `develop` | `merge` | `merge(feature/phase3-integration-hub): integrate Module 26 webhooks and external connectors` | Local Only |
+| 17 | `9db8e3b` | `feature/phase3-validation-matrix-tests` | `test` | `test(security,validation): add 8-role RBAC matrix, GeoJSON/schema bounds, and pagination tests` | Local Only |
+| 18 | `a1a3edb` | `develop` | `merge` | `merge(feature/phase3-validation-matrix-tests): expand automated test suite to 51 pytest cases` | Local Only |
