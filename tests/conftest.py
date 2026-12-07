@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.app.core.governance import ACTIVE_ABUSE_DETECTORS, ACTIVE_IDEMPOTENCY_STORES
 from backend.app.core.rate_limit import ACTIVE_LIMITERS
 from backend.app.db.base import Base
 import backend.app.db.models  # noqa: F401
@@ -53,6 +54,10 @@ def db_session(test_db_engine) -> Generator[Session, None, None]:
 def client(test_db_engine) -> Generator[TestClient, None, None]:
     for limiter in ACTIVE_LIMITERS:
         limiter.clear()
+    for det in ACTIVE_ABUSE_DETECTORS:
+        det.clear()
+    for store in ACTIVE_IDEMPOTENCY_STORES:
+        store.clear()
     TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=test_db_engine)
 
     def override_get_db() -> Generator[Session, None, None]:

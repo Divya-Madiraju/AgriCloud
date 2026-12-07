@@ -7,9 +7,10 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_user, pagination_params, require_roles
+from backend.app.api.deps import bearer_scheme, get_current_user, pagination_params, require_roles
 from backend.app.core.config import get_settings
 from backend.app.core.security import (
     create_access_token,
@@ -18,6 +19,8 @@ from backend.app.core.security import (
     generate_api_key,
     hash_password,
     hash_token,
+    revoke_access_jti,
+    verify_oidc_id_token,
     verify_password,
 )
 from backend.app.db.models.iam import ApiKey, AuditLog, RefreshToken, Tenant, User
@@ -217,13 +220,99 @@ def get_me(current_user: User = Depends(get_current_user)) -> UserOut:
     return UserOut.model_validate(current_user)
 
 
+class OidcTokenExchangeRequest(BaseModel):
+    id_token: str = PydanticField(..., min_length=20)
+    tenant_name: str = PydanticField(default="Enterprise SSO Org", max_length=150)
+
+
+@router.post("/oidc/token", response_model=AuthResponse)
+def oidc_token_exchange(
+    payload: OidcTokenExchangeRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    """Exchange a signed OAuth2/OIDC enterprise ID assertion for AgriCloud tenant JWTs."""
+    try:
+        claims = verify_oidc_id_token(payload.id_token)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+
+    seed_reference_data(db)
+    email = str(claims["email"]).lower()
+    role_claim = str(claims.get("role", "analyst"))
+    role_name = role_claim if role_claim in ALLOWED_ROLES else "analyst"
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        slug_hint = claims.get("tenant_slug")
+        tenant = db.query(Tenant).filter(Tenant.slug == slug_hint).first() if slug_hint else None
+        if not tenant:
+            tenant = Tenant(name=payload.tenant_name, slug=_slugify(payload.tenant_name), region="global")
+            db.add(tenant)
+            db.flush()
+        user = User(
+            tenant_id=tenant.id,
+            email=email,
+            full_name=str(claims.get("name", email.split("@")[0])),
+            hashed_password=hash_password(generate_api_key()),
+            role_name=role_name,
+            is_verified=bool(claims.get("email_verified", True)),
+        )
+        db.add(user)
+        db.flush()
+    elif not user.is_active:
+        raise HTTPException(status_code=403, detail="SSO user account is disabled")
+
+    settings = get_settings()
+    user.last_login_at = datetime.now(timezone.utc)
+    access = create_access_token(user.id, user.tenant_id, user.role_name, extra_claims={"auth_method": "oidc"})
+    refresh_meta = create_refresh_token(user.id, user.tenant_id)
+    db.add(
+        RefreshToken(
+            tenant_id=user.tenant_id,
+            user_id=user.id,
+            jti=refresh_meta["jti"],
+            family_id=refresh_meta["family_id"],
+            token_hash=refresh_meta["token_hash"],
+            expires_at=refresh_meta["expires_at"],
+        )
+    )
+    record_audit(
+        db,
+        tenant_id=user.tenant_id,
+        actor_user_id=user.id,
+        action="user.oidc_login",
+        resource_type="user",
+        resource_id=user.id,
+        ip_address=request.client.host if request.client else None,
+        details={"issuer": claims.get("iss"), "role": user.role_name},
+    )
+    db.commit()
+    db.refresh(user)
+    return AuthResponse(
+        user=UserOut.model_validate(user),
+        tokens=TokenPairResponse(
+            access_token=access,
+            refresh_token=refresh_meta["token"],
+            expires_in=settings.access_token_expire_minutes * 60,
+        ),
+    )
+
+
 @router.post("/logout", response_model=MessageResponse)
 def logout(
     payload: RefreshTokenRequest,
+    credentials=Depends(bearer_scheme),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MessageResponse:
-    """Revoke active refresh token on logout."""
+    """Revoke both active refresh token and current access JWT JTI on logout."""
+    if credentials and credentials.credentials:
+        try:
+            decoded_access = decode_token(credentials.credentials)
+            revoke_access_jti(str(decoded_access.get("jti", "")), decoded_access.get("exp"))
+        except ValueError:
+            pass
     token_hash = hash_token(payload.refresh_token)
     row = db.query(RefreshToken).filter(
         RefreshToken.token_hash == token_hash,
@@ -231,6 +320,14 @@ def logout(
     ).first()
     if row and row.revoked_at is None:
         row.revoked_at = datetime.now(timezone.utc)
+        record_audit(
+            db,
+            tenant_id=current_user.tenant_id,
+            actor_user_id=current_user.id,
+            action="user.logout",
+            resource_type="user",
+            resource_id=current_user.id,
+        )
         db.commit()
     return MessageResponse(message="Logged out successfully")
 

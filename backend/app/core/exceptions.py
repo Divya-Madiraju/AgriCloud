@@ -1,9 +1,14 @@
-"""Unified domain exceptions and FastAPI error handlers."""
+"""Unified domain exceptions and standardized FastAPI error handlers."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+from backend.app.core.logging import request_id_ctx
 
 
 class AgriCloudError(Exception):
@@ -30,6 +35,15 @@ class ResourceNotFoundError(AgriCloudError):
         super().__init__(f"{resource} '{identifier}' not found", status_code=404, code="not_found")
 
 
+def _error_payload(detail: object, error_code: str) -> dict:
+    return {
+        "detail": detail,
+        "error_code": error_code,
+        "correlation_id": request_id_ctx.get(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Attach standardized JSON error responses to FastAPI app."""
 
@@ -37,12 +51,19 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_agricloud_error(_request: Request, exc: AgriCloudError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
-            content={"detail": exc.message, "error_code": exc.code},
+            content=_error_payload(exc.message, exc.code),
         )
 
     @app.exception_handler(HTTPException)
     async def handle_http_exception(_request: Request, exc: HTTPException) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
-            content={"detail": exc.detail, "error_code": "http_error"},
+            content=_error_payload(exc.detail, "http_error"),
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content=_error_payload(exc.errors(), "validation_error"),
         )
