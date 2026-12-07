@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_user, require_roles
@@ -12,6 +13,7 @@ from backend.app.db.models.intelligence import YieldPrediction
 from backend.app.db.models.platform import AnalyticsReport, IoTDevice, Notification, ResearchExperiment
 from backend.app.db.session import get_db
 from backend.app.schemas.domain import ExperimentCreate
+from backend.app.services.report_service import format_report_csv, format_report_markdown
 
 router = APIRouter(tags=["20, 21, 22, 24. Notifications, Reports, Research & Admin"])
 
@@ -65,6 +67,25 @@ def generate_farm_report(current_user: User = Depends(get_current_user), db: Ses
     db.commit()
     db.refresh(report)
     return {"id": report.id, "title": report.title, "payload": payload, "created_at": report.created_at}
+
+
+@router.get("/reports/{report_id}/export", response_class=PlainTextResponse)
+def export_farm_report(
+    report_id: str,
+    fmt: str = Query(default="markdown", pattern="^(markdown|csv)$"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PlainTextResponse:
+    """Export generated analytics report as Markdown or CSV."""
+    report = db.query(AnalyticsReport).filter(
+        AnalyticsReport.id == report_id,
+        AnalyticsReport.tenant_id == current_user.tenant_id,
+    ).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found in tenant")
+    if fmt == "csv":
+        return PlainTextResponse(format_report_csv(report.payload), media_type="text/csv")
+    return PlainTextResponse(format_report_markdown(report.title, report.id, report.payload), media_type="text/markdown")
 
 
 @router.post("/research/experiments", status_code=status.HTTP_201_CREATED)
