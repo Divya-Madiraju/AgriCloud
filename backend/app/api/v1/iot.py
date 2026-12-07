@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_user
@@ -14,6 +16,7 @@ from backend.app.db.models.iam import User
 from backend.app.db.models.platform import IoTDevice, SensorReading
 from backend.app.db.session import get_db
 from backend.app.schemas.domain import IoTDeviceCreate, SensorReadingCreate
+from backend.app.services.iot_service import get_field_iot_summary, ingest_telemetry_batch
 from data_engineering.kafka_adapters import STREAM_BUS
 from ml.pipelines.satellite_iot import get_iot_model
 
@@ -140,3 +143,64 @@ def list_telemetry(current_user: User = Depends(get_current_user), db: Session =
         }
         for r in rows
     ]
+
+
+class DeviceUpdateRequest(BaseModel):
+    battery_pct: Optional[float] = PydanticField(default=None, ge=0.0, le=100.0)
+    status: Optional[str] = PydanticField(default=None, pattern="^(online|offline|maintenance)$")
+    firmware_version: Optional[str] = PydanticField(default=None, max_length=32)
+
+
+@router.patch("/devices/{device_id}")
+def update_iot_device(
+    device_id: str,
+    payload: DeviceUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Update IoT device battery, firmware, or operational status."""
+    dev = db.query(IoTDevice).filter(
+        IoTDevice.id == device_id,
+        IoTDevice.tenant_id == current_user.tenant_id,
+    ).first()
+    if not dev:
+        raise HTTPException(status_code=404, detail="IoT device not found in tenant")
+    if payload.battery_pct is not None:
+        dev.battery_pct = payload.battery_pct
+    if payload.status is not None:
+        dev.status = payload.status
+    if payload.firmware_version is not None:
+        dev.firmware_version = payload.firmware_version
+    dev.last_heartbeat_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(dev)
+    return {
+        "id": dev.id,
+        "device_uid": dev.device_uid,
+        "battery_pct": dev.battery_pct,
+        "status": dev.status,
+        "firmware_version": dev.firmware_version,
+    }
+
+
+@router.post("/telemetry/batch", status_code=status.HTTP_201_CREATED)
+def ingest_telemetry_batch_endpoint(
+    readings: List[Dict[str, Any]] = Body(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Ingest batch IoT sensor telemetry with anomaly detection and automated alerting."""
+    return ingest_telemetry_batch(db=db, tenant_id=current_user.tenant_id, readings=readings)
+
+
+@router.get("/fields/{field_id}/summary")
+def field_iot_summary(
+    field_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Return live sensor averages, device health, and auto-irrigation recommendation for a field."""
+    field = db.query(Field).filter(Field.id == field_id, Field.tenant_id == current_user.tenant_id).first()
+    if not field:
+        raise HTTPException(status_code=404, detail="Field not found in tenant")
+    return get_field_iot_summary(db=db, tenant_id=current_user.tenant_id, field=field)
