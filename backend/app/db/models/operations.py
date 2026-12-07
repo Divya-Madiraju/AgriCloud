@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import Base, TenantMixin, TimestampMixin, new_uuid, utcnow
@@ -13,6 +13,9 @@ from backend.app.db.base import Base, TenantMixin, TimestampMixin, new_uuid, utc
 
 class WeatherObservation(Base, TimestampMixin, TenantMixin):
     __tablename__ = "weather_observations"
+    __table_args__ = (
+        Index("ix_wx_tenant_region_obs", "tenant_id", "region", "observed_at"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     farm_id: Mapped[Optional[str]] = mapped_column(

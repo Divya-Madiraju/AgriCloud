@@ -29,8 +29,50 @@ CROP_INPUT_COST_USD_HA = {
 }
 
 
+def _latest_sat_map(db: Session, tenant_id: str) -> Dict[str, SatelliteObservation]:
+    rows = (
+        db.query(SatelliteObservation)
+        .filter(SatelliteObservation.tenant_id == tenant_id)
+        .order_by(SatelliteObservation.captured_at.desc())
+        .all()
+    )
+    out: Dict[str, SatelliteObservation] = {}
+    for row in rows:
+        if row.field_id not in out:
+            out[row.field_id] = row
+    return out
+
+
+def _latest_soil_map(db: Session, tenant_id: str) -> Dict[str, SoilSample]:
+    rows = (
+        db.query(SoilSample)
+        .filter(SoilSample.tenant_id == tenant_id)
+        .order_by(SoilSample.sampled_at.desc())
+        .all()
+    )
+    out: Dict[str, SoilSample] = {}
+    for row in rows:
+        if row.field_id not in out:
+            out[row.field_id] = row
+    return out
+
+
+def _latest_yield_map(db: Session, tenant_id: str) -> Dict[str, YieldPrediction]:
+    rows = (
+        db.query(YieldPrediction)
+        .filter(YieldPrediction.tenant_id == tenant_id)
+        .order_by(YieldPrediction.created_at.desc())
+        .all()
+    )
+    out: Dict[str, YieldPrediction] = {}
+    for row in rows:
+        if row.field_id not in out:
+            out[row.field_id] = row
+    return out
+
+
 def compute_farm_portfolio_analytics(db: Session, tenant_id: str) -> Dict[str, Any]:
-    """Aggregate multi-farm area, NDVI, soil suitability, yield, and financial ROI."""
+    """Aggregate multi-farm area, NDVI, soil suitability, yield, and financial ROI using O(1) bulk SQL queries."""
     farms = db.query(Farm).filter(Farm.tenant_id == tenant_id).all()
     fields = db.query(Field).filter(Field.tenant_id == tenant_id).all()
     txs = db.query(FinancialTransaction).filter(FinancialTransaction.tenant_id == tenant_id).all()
@@ -45,25 +87,15 @@ def compute_farm_portfolio_analytics(db: Session, tenant_id: str) -> Dict[str, A
     net_margin = income - expense
     roi_pct = round((net_margin / expense * 100.0), 2) if expense > 0 else 0.0
 
-    ndvi_values: List[float] = []
-    soil_scores: List[float] = []
-    for fld in fields:
-        sat = (
-            db.query(SatelliteObservation)
-            .filter(SatelliteObservation.tenant_id == tenant_id, SatelliteObservation.field_id == fld.id)
-            .order_by(SatelliteObservation.captured_at.desc())
-            .first()
-        )
-        if sat:
-            ndvi_values.append(sat.ndvi)
-        soil = (
-            db.query(SoilSample)
-            .filter(SoilSample.tenant_id == tenant_id, SoilSample.field_id == fld.id)
-            .order_by(SoilSample.sampled_at.desc())
-            .first()
-        )
-        if soil and soil.suitability_score is not None:
-            soil_scores.append(soil.suitability_score)
+    sat_map = _latest_sat_map(db, tenant_id)
+    soil_map = _latest_soil_map(db, tenant_id)
+
+    ndvi_values = [sat_map[fld.id].ndvi for fld in fields if fld.id in sat_map]
+    soil_scores = [
+        soil_map[fld.id].suitability_score
+        for fld in fields
+        if fld.id in soil_map and soil_map[fld.id].suitability_score is not None
+    ]
 
     return {
         "farm_count": len(farms),
@@ -88,49 +120,39 @@ def compute_farm_portfolio_analytics(db: Session, tenant_id: str) -> Dict[str, A
 
 
 def compare_farms_performance(db: Session, tenant_id: str) -> List[Dict[str, Any]]:
-    """Rank tenant farms across soil suitability, vegetation NDVI, yield, and net margin."""
+    """Rank tenant farms across soil suitability, vegetation NDVI, yield, and net margin without N+1 queries."""
     farms = db.query(Farm).filter(Farm.tenant_id == tenant_id).all()
+    if not farms:
+        return []
+
+    fields = db.query(Field).filter(Field.tenant_id == tenant_id).all()
+    sat_map = _latest_sat_map(db, tenant_id)
+    soil_map = _latest_soil_map(db, tenant_id)
+    yield_map = _latest_yield_map(db, tenant_id)
+    txs = db.query(FinancialTransaction).filter(FinancialTransaction.tenant_id == tenant_id).all()
+
+    fields_by_farm: Dict[str, List[Field]] = {}
+    for fld in fields:
+        fields_by_farm.setdefault(fld.farm_id, []).append(fld)
+
+    margin_by_farm: Dict[str, float] = {}
+    for t in txs:
+        if t.farm_id:
+            margin_by_farm[t.farm_id] = margin_by_farm.get(t.farm_id, 0.0) + (
+                t.amount if t.tx_type == "income" else -t.amount
+            )
+
     ranked: List[Dict[str, Any]] = []
-
     for farm in farms:
-        flds = db.query(Field).filter(Field.tenant_id == tenant_id, Field.farm_id == farm.id).all()
-        fld_ids = [fld.id for fld in flds]
-
-        ndvis: List[float] = []
-        soils: List[float] = []
-        yields: List[float] = []
-        for fid in fld_ids:
-            sat = (
-                db.query(SatelliteObservation)
-                .filter(SatelliteObservation.tenant_id == tenant_id, SatelliteObservation.field_id == fid)
-                .order_by(SatelliteObservation.captured_at.desc())
-                .first()
-            )
-            if sat:
-                ndvis.append(sat.ndvi)
-            soil = (
-                db.query(SoilSample)
-                .filter(SoilSample.tenant_id == tenant_id, SoilSample.field_id == fid)
-                .order_by(SoilSample.sampled_at.desc())
-                .first()
-            )
-            if soil and soil.suitability_score is not None:
-                soils.append(soil.suitability_score)
-            yp = (
-                db.query(YieldPrediction)
-                .filter(YieldPrediction.tenant_id == tenant_id, YieldPrediction.field_id == fid)
-                .order_by(YieldPrediction.created_at.desc())
-                .first()
-            )
-            if yp:
-                yields.append(yp.predicted_yield_t_ha)
-
-        txs = (
-            db.query(FinancialTransaction)
-            .filter(FinancialTransaction.tenant_id == tenant_id, FinancialTransaction.farm_id == farm.id)
-            .all()
-        )
-        net_margin = sum(t.amount if t.tx_type == "income" else -t.amount for t in txs)
+        flds = fields_by_farm.get(farm.id, [])
+        ndvis = [sat_map[f.id].ndvi for f in flds if f.id in sat_map]
+        soils = [
+            soil_map[f.id].suitability_score
+            for f in flds
+            if f.id in soil_map and soil_map[f.id].suitability_score is not None
+        ]
+        yields = [yield_map[f.id].predicted_yield_t_ha for f in flds if f.id in yield_map]
+        net_margin = margin_by_farm.get(farm.id, 0.0)
 
         mean_ndvi = round(sum(ndvis) / len(ndvis), 4) if ndvis else 0.5
         mean_soil = round(sum(soils) / len(soils), 2) if soils else 50.0

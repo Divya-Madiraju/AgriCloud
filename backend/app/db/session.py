@@ -1,8 +1,10 @@
-"""Database engine, session factory, and FastAPI dependency."""
+"""Database engine, tuned connection pooling, SQLite WAL pragmas, session factory & SQL query profiler."""
 
 from __future__ import annotations
 
-from typing import Generator
+import time
+from contextlib import contextmanager
+from typing import Dict, Generator
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
@@ -12,25 +14,34 @@ from backend.app.core.config import get_settings
 
 
 def build_engine(database_url: str | None = None) -> Engine:
-    """Create SQLAlchemy engine configured for SQLite or PostgreSQL."""
+    """Create SQLAlchemy engine with tuned pooling for PostgreSQL or concurrency pragmas for SQLite."""
     settings = get_settings()
     url = database_url or settings.database_url
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    engine = create_engine(
-        url,
-        echo=settings.sql_echo,
-        pool_pre_ping=True,
-        connect_args=connect_args,
-    )
-    if url.startswith("sqlite"):
+    is_sqlite = url.startswith("sqlite")
+    kwargs: Dict[str, object] = {
+        "echo": settings.sql_echo,
+        "pool_pre_ping": True,
+    }
+    if is_sqlite:
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 15}
+    else:
+        kwargs["pool_size"] = settings.db_pool_size
+        kwargs["max_overflow"] = settings.db_max_overflow
+        kwargs["pool_timeout"] = settings.db_pool_timeout
+        kwargs["pool_recycle"] = settings.db_pool_recycle
 
-        @event.listens_for(engine, "connect")
-        def _enable_sqlite_fk(dbapi_conn, _conn_record):
+    eng = create_engine(url, **kwargs)
+    if is_sqlite:
+
+        @event.listens_for(eng, "connect")
+        def _enable_sqlite_pragmas(dbapi_conn, _conn_record):
             cursor = dbapi_conn.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
             cursor.close()
 
-    return engine
+    return eng
 
 
 engine = build_engine()
@@ -44,3 +55,20 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+@contextmanager
+def track_sql_queries(target_engine: Engine) -> Generator[Dict[str, float | int], None, None]:
+    """Measure executed SQL query count and wall-clock latency within a code block."""
+    stats: Dict[str, float | int] = {"query_count": 0, "elapsed_ms": 0.0}
+
+    def _before_exec(_conn, _cursor, _stmt, _params, _ctx, _many):
+        stats["query_count"] = int(stats["query_count"]) + 1
+
+    event.listen(target_engine, "before_cursor_execute", _before_exec)
+    t0 = time.perf_counter()
+    try:
+        yield stats
+    finally:
+        stats["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        event.remove(target_engine, "before_cursor_execute", _before_exec)
