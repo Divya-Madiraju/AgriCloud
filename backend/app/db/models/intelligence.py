@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import Base, TenantMixin, TimestampMixin, new_uuid, utcnow
@@ -13,6 +13,9 @@ from backend.app.db.base import Base, TenantMixin, TimestampMixin, new_uuid, utc
 
 class SatelliteObservation(Base, TimestampMixin, TenantMixin):
     __tablename__ = "satellite_observations"
+    __table_args__ = (
+        Index("ix_sat_tenant_field_cap", "tenant_id", "field_id", "captured_at"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     field_id: Mapped[str] = mapped_column(
@@ -30,6 +33,9 @@ class SatelliteObservation(Base, TimestampMixin, TenantMixin):
 
 class YieldPrediction(Base, TimestampMixin, TenantMixin):
     __tablename__ = "yield_predictions"
+    __table_args__ = (
+        Index("ix_yield_tenant_field_created", "tenant_id", "field_id", "created_at"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     field_id: Mapped[str] = mapped_column(

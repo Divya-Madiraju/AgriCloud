@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_user
+from backend.app.core.cache import GLOBAL_CACHE
 from backend.app.db.models.iam import User
 from backend.app.db.session import get_db
 from backend.app.services.portfolio_service import (
@@ -36,7 +37,11 @@ def get_enterprise_portfolio(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    return compute_farm_portfolio_analytics(db=db, tenant_id=current_user.tenant_id)
+    return GLOBAL_CACHE.get_or_set(
+        f"ent:portfolio:{current_user.tenant_id}",
+        lambda: compute_farm_portfolio_analytics(db=db, tenant_id=current_user.tenant_id),
+        ttl_seconds=30,
+    )
 
 
 @router.get("/farms/compare")
@@ -44,7 +49,11 @@ def compare_tenant_farms(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
-    return compare_farms_performance(db=db, tenant_id=current_user.tenant_id)
+    return GLOBAL_CACHE.get_or_set(
+        f"ent:compare:{current_user.tenant_id}",
+        lambda: compare_farms_performance(db=db, tenant_id=current_user.tenant_id),
+        ttl_seconds=30,
+    )
 
 
 @router.post("/profitability-forecast")

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_user, pagination_params
+from backend.app.core.cache import GLOBAL_CACHE
 from backend.app.db.models.agriculture import CropCycle, Farm, Field
 from backend.app.db.models.iam import User
 from backend.app.db.session import get_db
@@ -52,6 +53,8 @@ def create_farm(
     )
     db.commit()
     db.refresh(farm)
+    GLOBAL_CACHE.invalidate_prefix(f"ent:portfolio:{current_user.tenant_id}")
+    GLOBAL_CACHE.invalidate_prefix(f"ent:compare:{current_user.tenant_id}")
     return FarmOut.model_validate(farm)
 
 

@@ -121,7 +121,10 @@ class CropCycle(Base, TimestampMixin, TenantMixin):
 
 class SoilSample(Base, TimestampMixin, TenantMixin):
     __tablename__ = "soil_samples"
-    __table_args__ = (Index("ix_soil_field_sampled", "field_id", "sampled_at"),)
+    __table_args__ = (
+        Index("ix_soil_field_sampled", "field_id", "sampled_at"),
+        Index("ix_soil_tenant_field_sampled", "tenant_id", "field_id", "sampled_at"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     field_id: Mapped[str] = mapped_column(

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FlaskConical, FileText, ShieldAlert, Database } from "lucide-react";
+import { FlaskConical, FileText, ShieldAlert, Database, Activity, ShieldCheck } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { useAuthStore } from "../store/authStore";
 
@@ -41,6 +41,33 @@ export const ResearchAdminView: React.FC = () => {
     queryKey: ["admin-matrix"],
     enabled: role === "admin",
     queryFn: () => apiFetch<Array<{ role: string; permissions: string[] }>>("/admin/permissions-matrix"),
+  });
+  const sysHealthQ = useQuery({
+    queryKey: ["admin-system-health"],
+    enabled: ["admin", "analyst"].includes(role || ""),
+    queryFn: () =>
+      apiFetch<{
+        database_healthy: boolean;
+        environment: string;
+        abuse_detector: { active_blocked_actors: number; total_abuse_blocks: number };
+        cache: { backend: string; hits: number; misses: number; hit_ratio: number };
+        workers: { active_jobs: number; succeeded: number; failed: number; dlq_depth: number };
+        circuit_breakers: Record<string, { state: string; failure_count: number; success_count: number }>;
+        tracing: { recorded_spans: number; avg_latency_ms: number; p95_latency_ms: number };
+      }>("/admin/system-health"),
+  });
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const backupVerifyMut = useMutation({
+    mutationFn: () =>
+      apiFetch<{
+        integrity_ok: boolean;
+        lake_partitions_verified: number;
+        model_artifacts_verified: number;
+      }>("/admin/resilience/backup-verify", { method: "POST" }),
+    onSuccess: (res) =>
+      setBackupStatus(
+        `Integrity OK=${String(res.integrity_ok)} | Lake partitions verified: ${res.lake_partitions_verified} | Model artifacts verified: ${res.model_artifacts_verified}`
+      ),
   });
 
   const createExp = useMutation({
@@ -158,6 +185,65 @@ export const ResearchAdminView: React.FC = () => {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Phase 8 Security, Observability & System Health Console */}
+      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Activity className="w-4 h-4 text-emerald-500" /> Security, Performance & Infrastructure Health
+          </h3>
+          {role === "admin" && (
+            <button
+              onClick={() => backupVerifyMut.mutate()}
+              disabled={backupVerifyMut.isPending}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" /> Verify DB & Artifact Integrity
+            </button>
+          )}
+        </div>
+
+        {backupStatus && (
+          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-xs text-emerald-800 dark:text-emerald-200">
+            {backupStatus}
+          </div>
+        )}
+
+        {sysHealthQ.isLoading ? (
+          <div className="text-xs text-slate-500">Loading telemetry metrics...</div>
+        ) : sysHealthQ.isError ? (
+          <div className="text-xs text-rose-500">Failed to load system telemetry.</div>
+        ) : sysHealthQ.data ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div className="text-slate-500">API Latency (Trace P95)</div>
+              <div className="text-lg font-bold mt-0.5">{sysHealthQ.data.tracing.p95_latency_ms} ms</div>
+              <div className="text-[11px] text-slate-400">Avg: {sysHealthQ.data.tracing.avg_latency_ms} ms</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div className="text-slate-500">Cache Hit Ratio ({sysHealthQ.data.cache.backend})</div>
+              <div className="text-lg font-bold mt-0.5">{Math.round(sysHealthQ.data.cache.hit_ratio * 100)}%</div>
+              <div className="text-[11px] text-slate-400">Hits: {sysHealthQ.data.cache.hits} / Misses: {sysHealthQ.data.cache.misses}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div className="text-slate-500">Worker Pool & DLQ</div>
+              <div className="text-lg font-bold mt-0.5">{sysHealthQ.data.workers.succeeded} OK</div>
+              <div className="text-[11px] text-slate-400">Active: {sysHealthQ.data.workers.active_jobs} | DLQ: {sysHealthQ.data.workers.dlq_depth}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div className="text-slate-500">Security Abuse & Breakers</div>
+              <div className="text-lg font-bold mt-0.5">{sysHealthQ.data.abuse_detector.active_blocked_actors} Blocked</div>
+              <div className="text-[11px] text-slate-400">
+                Breakers: {Object.entries(sysHealthQ.data.circuit_breakers).map(([k, b]) => `${k}=${b.state}`).join(", ")}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs text-slate-500">
+            Admin or Analyst role required to inspect live infrastructure & security telemetry.
+          </div>
+        )}
       </div>
     </div>
   );

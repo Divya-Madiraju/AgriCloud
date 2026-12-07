@@ -24,10 +24,17 @@ def run_warehouse_elt(db: Session, tenant_id: str) -> Dict[str, Any]:
     fields = db.query(Field).filter(Field.tenant_id == tenant_id).all()
     farm_map = {f.id: f for f in farms}
 
+    existing_farm_ids = {
+        r[0] for r in db.query(DimFarm.source_farm_id).filter(DimFarm.tenant_id == tenant_id).all()
+    }
+    existing_field_ids = {
+        r[0] for r in db.query(DimField.source_field_id).filter(DimField.tenant_id == tenant_id).all()
+    }
+    seen_crops = {r[0] for r in db.query(DimCrop.crop_name).all()}
+
     dims_upserted = 0
     for f in farms:
-        existing = db.query(DimFarm).filter(DimFarm.tenant_id == tenant_id, DimFarm.source_farm_id == f.id).first()
-        if not existing:
+        if f.id not in existing_farm_ids:
             db.add(
                 DimFarm(
                     tenant_id=tenant_id,
@@ -38,11 +45,11 @@ def run_warehouse_elt(db: Session, tenant_id: str) -> Dict[str, Any]:
                     total_area_hectares=f.total_area_hectares,
                 )
             )
+            existing_farm_ids.add(f.id)
             dims_upserted += 1
 
     for fld in fields:
-        existing_f = db.query(DimField).filter(DimField.tenant_id == tenant_id, DimField.source_field_id == fld.id).first()
-        if not existing_f:
+        if fld.id not in existing_field_ids:
             db.add(
                 DimField(
                     tenant_id=tenant_id,
@@ -53,47 +60,67 @@ def run_warehouse_elt(db: Session, tenant_id: str) -> Dict[str, Any]:
                     area_hectares=fld.area_hectares,
                 )
             )
+            existing_field_ids.add(fld.id)
             dims_upserted += 1
 
         crop_label = fld.current_crop or "unassigned"
-        if not db.query(DimCrop).filter(DimCrop.crop_name == crop_label).first():
+        if crop_label not in seen_crops:
             db.add(DimCrop(crop_name=crop_label))
+            seen_crops.add(crop_label)
+
+    # Bulk-preload tenant dimensions & latest telemetry once (O(1) SQL queries instead of O(5*F))
+    soil_map: Dict[str, SoilSample] = {}
+    for s in (
+        db.query(SoilSample)
+        .filter(SoilSample.tenant_id == tenant_id)
+        .order_by(SoilSample.sampled_at.desc())
+        .all()
+    ):
+        soil_map.setdefault(s.field_id, s)
+
+    sat_map: Dict[str, SatelliteObservation] = {}
+    for sat_row in (
+        db.query(SatelliteObservation)
+        .filter(SatelliteObservation.tenant_id == tenant_id)
+        .order_by(SatelliteObservation.captured_at.desc())
+        .all()
+    ):
+        sat_map.setdefault(sat_row.field_id, sat_row)
+
+    yp_map: Dict[str, YieldPrediction] = {}
+    for yp_row in (
+        db.query(YieldPrediction)
+        .filter(YieldPrediction.tenant_id == tenant_id)
+        .order_by(YieldPrediction.created_at.desc())
+        .all()
+    ):
+        yp_map.setdefault(yp_row.field_id, yp_row)
+
+    wx_map: Dict[str, WeatherObservation] = {}
+    for wx_row in (
+        db.query(WeatherObservation)
+        .filter(WeatherObservation.tenant_id == tenant_id)
+        .order_by(WeatherObservation.observed_at.desc())
+        .all()
+    ):
+        wx_map.setdefault(wx_row.region, wx_row)
+
+    margin_by_farm: Dict[str, float] = {}
+    for t in db.query(FinancialTransaction).filter(FinancialTransaction.tenant_id == tenant_id).all():
+        if t.farm_id:
+            margin_by_farm[t.farm_id] = margin_by_farm.get(t.farm_id, 0.0) + (
+                t.amount if t.tx_type == "income" else -t.amount
+            )
 
     facts_loaded = 0
     for fld in fields:
         farm = farm_map.get(fld.farm_id)
         region = farm.region if farm else "global"
-
-        soil = (
-            db.query(SoilSample)
-            .filter(SoilSample.tenant_id == tenant_id, SoilSample.field_id == fld.id)
-            .order_by(SoilSample.sampled_at.desc())
-            .first()
-        )
-        sat = (
-            db.query(SatelliteObservation)
-            .filter(SatelliteObservation.tenant_id == tenant_id, SatelliteObservation.field_id == fld.id)
-            .order_by(SatelliteObservation.captured_at.desc())
-            .first()
-        )
-        yp = (
-            db.query(YieldPrediction)
-            .filter(YieldPrediction.tenant_id == tenant_id, YieldPrediction.field_id == fld.id)
-            .order_by(YieldPrediction.created_at.desc())
-            .first()
-        )
-        wx = (
-            db.query(WeatherObservation)
-            .filter(WeatherObservation.tenant_id == tenant_id, WeatherObservation.region == region)
-            .order_by(WeatherObservation.observed_at.desc())
-            .first()
-        )
-        txs = (
-            db.query(FinancialTransaction)
-            .filter(FinancialTransaction.tenant_id == tenant_id, FinancialTransaction.farm_id == fld.farm_id)
-            .all()
-        )
-        net_margin = sum(t.amount if t.tx_type == "income" else -t.amount for t in txs)
+        soil = soil_map.get(fld.id)
+        sat = sat_map.get(fld.id)
+        yp = yp_map.get(fld.id)
+        wx = wx_map.get(region)
+        net_margin = margin_by_farm.get(fld.farm_id, 0.0)
 
         fact = FactAgriObservation(
             tenant_id=tenant_id,

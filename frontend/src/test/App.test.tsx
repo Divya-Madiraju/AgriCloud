@@ -71,6 +71,7 @@ describe("AgriCloud Enterprise Frontend", () => {
 
     fireEvent.click(screen.getByText(/Research, Data & Admin/i));
     expect(screen.getByText(/Research Trial Workspace/i)).toBeInTheDocument();
+    expect(screen.getByText(/Security, Performance & Infrastructure Health/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/Big Data & Lakehouse/i));
     expect(screen.getByText(/Big Data Lakehouse, Streaming & Pipeline Orchestration/i)).toBeInTheDocument();

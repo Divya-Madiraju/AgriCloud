@@ -8,9 +8,8 @@
 
 | PR ID | Branch | Title | Status | GitHub PR # / URL |
 |---|---|---|---|---|
-| PR-001 – PR-012 | `feature/core-backend` .. `feature/phase4-tests-and-rate-limit` | Phases 1–4 Core Platform, Integration Hub, XAI, Satellite, IoT & React Dashboards | Merged locally | Not on GitHub (no remote) |
-| PR-013 – PR-016 | `feature/phase5-enterprise-portfolio` .. `feature/phase5-infra-and-e2e-verification` | Phase 5 Enterprise Portfolio, Tenant Governance, UI & Verification | Merged locally | Not on GitHub (no remote) |
-| PR-017 – PR-019 | `feature/phase6-streaming-and-orchestration` .. `feature/phase6-data-platform-api-and-ui` | Phase 6 Kafka Stream WAL, Airflow DAGs, Lakehouse, Warehouse, Feature Store & UI | Merged locally | Not on GitHub (no remote) |
-| PR-020 | `feature/phase7-multimodal-vision-mlops` | feat(phase7): multimodal fusion, spatial CNN saliency, leakage-safe eval & MLOps lifecycle | Merged locally (`8cf8e54`) | Not on GitHub (no remote) |
-| PR-021 | `feature/phase7-recommendations-and-rag` | feat(phase7): 6-domain recommendation engine & tenant-isolated RAG with abstention | Merged locally (`b13d458`) | Not on GitHub (no remote) |
-| PR-022 | `feature/phase7-api-and-ai-studio-ui` | feat(phase7): MLOps/vision/multimodal APIs, AI Studio UI & reliability tests | Merged locally (`91944d3`) | Not on GitHub (no remote) |
+| PR-001 – PR-019 | `feature/core-backend` .. `feature/phase6-data-platform-api-and-ui` | Phases 1–6 Core Platform, Enterprise Portal, Big Data Lakehouse, Kafka/Airflow & Docs | Merged locally | Not on GitHub (no remote) |
+| PR-020 – PR-022 | `feature/phase7-multimodal-vision-mlops` .. `feature/phase7-api-and-ai-studio-ui` | Phase 7 Multimodal Fusion, Spatial CNN Saliency, MLOps Lifecycle, 6-Domain Recs & RAG | Merged locally | Not on GitHub (no remote) |
+| PR-023 | `feature/phase8-security-and-governance` | feat(phase8): OIDC SSO, JWT revocation, RBAC permissions, idempotency & abuse guard | Merged locally (`d082277`) | Not on GitHub (no remote) |
+| PR-024 | `feature/phase8-db-cache-workers-resilience` | perf(phase8): N+1 elimination, composite indexes, Redis cache, circuit breakers & worker DLQ | Merged locally (`d797234`) | Not on GitHub (no remote) |
+| PR-025 | `feature/phase8-observability-infra-and-admin-ui` | feat(phase8): W3C tracing, readiness probes, K8s HPA, DR docs, benchmarks & admin health UI | Merged locally (`a95bc12`) | Not on GitHub (no remote) |

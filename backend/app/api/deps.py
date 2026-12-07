@@ -9,8 +9,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from backend.app.core.logging import tenant_id_ctx
-from backend.app.core.security import decode_token
-from backend.app.db.models.iam import User
+from backend.app.core.security import decode_token, is_jti_revoked
+from backend.app.db.models.iam import Permission, Role, RolePermission, User
 from backend.app.db.session import get_db
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -39,6 +39,11 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token type",
         )
+    if is_jti_revoked(str(payload.get("jti", ""))):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Access token has been revoked",
+        )
 
     user = db.query(User).filter(User.id == payload.get("sub")).first()
     if not user or not user.is_active:
@@ -62,6 +67,36 @@ def require_roles(*allowed_roles: str) -> Callable[[User], User]:
         return current_user
 
     return _guard
+
+
+def require_permissions(*permission_codes: str) -> Callable[[User, Session], User]:
+    """Dependency factory enforcing fine-grained DB Permission codes via RolePermission mapping."""
+
+    def _perm_guard(
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ) -> User:
+        if current_user.role_name == "admin":
+            return current_user
+        role_row = db.query(Role).filter(Role.name == current_user.role_name).first()
+        granted = set()
+        if role_row:
+            rows = (
+                db.query(Permission.code)
+                .join(RolePermission, RolePermission.permission_id == Permission.id)
+                .filter(RolePermission.role_id == role_row.id)
+                .all()
+            )
+            granted = {r[0] for r in rows}
+        missing = [p for p in permission_codes if p not in granted]
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Missing required permissions: {missing}",
+            )
+        return current_user
+
+    return _perm_guard
 
 
 def pagination_params(

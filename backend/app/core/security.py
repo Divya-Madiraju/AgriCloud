@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -13,6 +14,36 @@ import bcrypt
 from jose import JWTError, jwt
 
 from backend.app.core.config import get_settings
+
+_REVOKED_JTIS: Dict[str, float] = {}
+_REVOKED_LOCK = threading.Lock()
+
+
+def revoke_access_jti(jti: str, exp_ts: Optional[int] = None) -> None:
+    """Record a JWT access token JTI in the active revocation denylist."""
+    if not jti:
+        return
+    now_ts = datetime.now(timezone.utc).timestamp()
+    with _REVOKED_LOCK:
+        # Prune expired entries opportunistically
+        expired = [k for k, v in _REVOKED_JTIS.items() if v < now_ts]
+        for k in expired:
+            _REVOKED_JTIS.pop(k, None)
+        _REVOKED_JTIS[jti] = float(exp_ts or (now_ts + 3600))
+
+
+def is_jti_revoked(jti: str) -> bool:
+    """Return True if an access token JTI has been explicitly revoked."""
+    if not jti:
+        return False
+    with _REVOKED_LOCK:
+        exp = _REVOKED_JTIS.get(jti)
+        if exp is None:
+            return False
+        if exp < datetime.now(timezone.utc).timestamp():
+            _REVOKED_JTIS.pop(jti, None)
+            return False
+        return True
 
 
 def _normalize_password(password: str) -> bytes:
@@ -98,6 +129,49 @@ def decode_token(token: str) -> Dict[str, Any]:
         return jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
     except JWTError as exc:
         raise ValueError(f"Invalid or expired token: {exc}") from exc
+
+
+def mint_oidc_id_token(
+    email: str,
+    full_name: str = "OIDC Enterprise User",
+    role: str = "analyst",
+    tenant_slug: Optional[str] = None,
+) -> str:
+    """Create a signed OIDC ID assertion token (used for enterprise SSO testing/federation)."""
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    payload: Dict[str, Any] = {
+        "iss": settings.oidc_issuer,
+        "aud": settings.oidc_client_id,
+        "sub": f"oidc|{email.lower()}",
+        "email": email.lower(),
+        "name": full_name,
+        "role": role,
+        "email_verified": True,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=10)).timestamp()),
+    }
+    if tenant_slug:
+        payload["tenant_slug"] = tenant_slug
+    return jwt.encode(payload, settings.oidc_shared_secret, algorithm="HS256")
+
+
+def verify_oidc_id_token(id_token: str) -> Dict[str, Any]:
+    """Validate an OIDC ID assertion token against configured issuer, audience, and signature."""
+    settings = get_settings()
+    try:
+        claims = jwt.decode(
+            id_token,
+            settings.oidc_shared_secret,
+            algorithms=["HS256"],
+            audience=settings.oidc_client_id,
+            issuer=settings.oidc_issuer,
+        )
+    except JWTError as exc:
+        raise ValueError(f"Invalid OIDC ID token: {exc}") from exc
+    if not claims.get("email"):
+        raise ValueError("OIDC ID token missing 'email' claim")
+    return claims
 
 
 def generate_api_key() -> str:
