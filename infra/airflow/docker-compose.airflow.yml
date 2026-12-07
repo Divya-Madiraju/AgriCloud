@@ -1,0 +1,14 @@
+services:
+  airflow:
+    image: apache/airflow:2.10.2-python3.12
+    container_name: agricloud-airflow
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://agricloud:agricloud@postgres:5432/agricloud
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    volumes:
+      - ../../data_engineering/airflow/dags:/opt/airflow/dags
+      - ../../data_engineering:/opt/airflow/dags/data_engineering
+    ports:
+      - "8082:8080"
+    command: standalone

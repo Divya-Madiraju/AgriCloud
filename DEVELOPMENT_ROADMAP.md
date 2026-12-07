@@ -144,4 +144,12 @@
   - Multi-Tenant Organization Management, `TenantSubscription` Quota Tracking (Alembic `4171b84bb45e`, 45 total tables), RBAC Permissions Matrix, Notification Read Lifecycle & Admin Executive Report (`backend/app/services/enterprise_admin_service.py`, `backend/app/api/v1/research_admin.py`)
   - React SaaS `EnterprisePortfolioView.tsx`, quota/RBAC panels in `ResearchAdminView.tsx`, interactive notification drawer in `App.tsx`
   - Docker Compose config validation (`DOCKER_COMPOSE_CONFIG_VALID`), Grafana dashboard (`infra/grafana-dashboard.json`), Helm templates (`helm/templates/`), live `uvicorn` `/health` check, and headless Locust load test (`0.00%` failures)
-- **Phase 6+ (Long-Horizon Continuation)**: Expand toward `500,000+` Production SLOC, `500+` automated tests, live Playwright E2E execution against running dev servers, live Docker Compose runtime boot once Docker Desktop daemon is active, and GitHub PR creation once remote & `gh` auth are configured.
+- **Phase 6 (Completed)**:
+  - Partitioned Kafka-Compatible Stream WAL, Consumer-Group Offsets, Lag Metrics, DLQ & Windowed IoT Aggregator (`data_engineering/streaming/kafka_engine.py`, `infra/kafka/docker-compose.kafka.yml`)
+  - Topological DAG Executor with Retries & Recovery + Apache Airflow 2.x DAGs (`data_engineering/orchestration/dag_executor.py`, `data_engineering/airflow/dags/agricloud_dags.py`, `infra/airflow/docker-compose.airflow.yml`)
+  - Distributed Chunked Map-Reduce Engine (`data_engineering/processing/distributed_runner.py`)
+  - Bronze/Silver Medallion Data Lake with Gzip Partitioning, SHA-256 Checksums, Quality Gates & Lineage (`data_engineering/lake/medallion_lake.py`, `data_engineering/quality/expectations.py`)
+  - Historical Star-Schema Warehouse (`DimFarm`, `DimField`, `DimCrop`, `FactAgriObservation`) & OLAP Rollups (`data_engineering/warehouse/etl_warehouse.py`, Alembic `b0cb4be297f7`, 54 total ORM tables)
+  - Versioned Online & Offline Agricultural Feature Store (`data_engineering/feature_store/store.py`)
+  - Data Platform REST API (`/api/v1/data-platform/*`), React `DataEngineeringView.tsx` (`Big Data & Lakehouse` tab), and `docs/DATA_ENGINEERING.md`
+- **Phase 7+ (Long-Horizon Continuation)**: Expand toward `500,000+` Production SLOC, `500+` automated tests, live Playwright E2E execution against running dev servers, live Docker Compose + Kafka + Airflow runtime boot once Docker Desktop daemon is active, and GitHub PR creation once remote & `gh` auth are configured.
