@@ -136,3 +136,29 @@ def test_api_abuse_detection_unit_and_middleware_throttle(client: TestClient) ->
             got_429 = True
             break
     assert got_429 is True
+
+
+def test_unhandled_exception_returns_sanitized_json_envelope_and_logs(capsys) -> None:
+    from backend.app.main import create_app
+
+    probe_app = create_app()
+
+    @probe_app.get("/_test/unhandled-failure")
+    def _boom() -> dict:
+        raise RuntimeError("postgresql://dbuser:supersecret@db:5432/prod failure")
+
+    with TestClient(probe_app, raise_server_exceptions=False) as tc:
+        res = tc.get("/_test/unhandled-failure", headers={"X-Correlation-ID": "corr-500-check"})
+
+    assert res.status_code == 500
+    body = res.json()
+    assert body["detail"] == "Internal server error"
+    assert body["error_code"] == "internal_error"
+    assert body["correlation_id"] == "corr-500-check"
+    assert "timestamp" in body and body["timestamp"]
+    assert "supersecret" not in res.text
+    assert "RuntimeError" not in res.text
+
+    log_out = capsys.readouterr().out
+    assert "Unhandled exception on GET /_test/unhandled-failure" in log_out
+    assert "corr-500-check" in log_out
