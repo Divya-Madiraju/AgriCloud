@@ -185,12 +185,16 @@ def update_iot_device(
 
 @router.post("/telemetry/batch", status_code=status.HTTP_201_CREATED)
 def ingest_telemetry_batch_endpoint(
-    readings: List[Dict[str, Any]] = Body(...),
+    readings: List[SensorReadingCreate] = Body(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Ingest batch IoT sensor telemetry with anomaly detection and automated alerting."""
-    return ingest_telemetry_batch(db=db, tenant_id=current_user.tenant_id, readings=readings)
+    return ingest_telemetry_batch(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        readings=[item.model_dump() for item in readings],
+    )
 
 
 @router.get("/fields/{field_id}/summary")

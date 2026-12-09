@@ -13,7 +13,7 @@ from backend.app.db.models.iam import User
 from backend.app.db.models.intelligence import SatelliteObservation
 from backend.app.db.session import get_db
 from backend.app.schemas.common import PaginatedResponse
-from backend.app.schemas.domain import SatelliteIngestRequest, SatelliteOut
+from backend.app.schemas.domain import SatelliteIngestRequest, SatelliteOut, SatelliteSceneItem
 from backend.app.services.geo_service import haversine_km
 from backend.app.services.satellite_service import (
     batch_ingest_satellite_scenes,
@@ -121,7 +121,7 @@ def get_field_satellite_timeseries(
 @router.post("/fields/{field_id}/batch-ingest", status_code=status.HTTP_201_CREATED)
 def batch_ingest_field_scenes(
     field_id: str,
-    scenes: List[Dict[str, Any]] = Body(...),
+    scenes: List[SatelliteSceneItem] = Body(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -129,7 +129,13 @@ def batch_ingest_field_scenes(
     field = db.query(Field).filter(Field.id == field_id, Field.tenant_id == current_user.tenant_id).first()
     if not field:
         raise HTTPException(status_code=404, detail="Field not found in tenant")
-    return batch_ingest_satellite_scenes(db=db, tenant_id=current_user.tenant_id, field=field, scenes=scenes)
+    serialized = []
+    for item in scenes:
+        data = item.model_dump()
+        if data.get("captured_at") is not None:
+            data["captured_at"] = data["captured_at"].isoformat()
+        serialized.append(data)
+    return batch_ingest_satellite_scenes(db=db, tenant_id=current_user.tenant_id, field=field, scenes=serialized)
 
 
 @router.get("/geospatial/compare")

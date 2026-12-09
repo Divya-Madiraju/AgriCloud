@@ -73,3 +73,11 @@ def test_iot_batch_alerts_device_update_and_field_summary(client: TestClient) ->
     assert data["low_battery_devices"] == 1
     assert data["anomaly_count"] >= 1
     assert data["irrigation_recommendation"]["recommended_water_mm"] > 0
+
+    # Malformed batch telemetry element must return 422 validation error, not 500
+    bad_batch = client.post(
+        "/api/v1/iot/telemetry/batch",
+        headers=headers,
+        json=[{"device_id": dev["id"], "metric_name": "soil_moisture", "metric_value": "not-a-number", "unit": "%"}],
+    )
+    assert bad_batch.status_code == 422
