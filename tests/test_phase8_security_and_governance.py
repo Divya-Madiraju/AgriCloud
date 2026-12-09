@@ -107,6 +107,7 @@ def test_idempotency_key_replay_conflict_payload_guard_and_headers(client: TestC
     )
     assert conflict.status_code == 409
     assert conflict.json()["error_code"] == "idempotency_conflict"
+    assert "correlation_id" in conflict.json() and "timestamp" in conflict.json()
 
     # Oversized JSON header triggers 413 Payload Too Large cleanly
     too_big = client.post(
@@ -116,6 +117,7 @@ def test_idempotency_key_replay_conflict_payload_guard_and_headers(client: TestC
     )
     assert too_big.status_code == 413
     assert too_big.json()["error_code"] == "payload_too_large"
+    assert "correlation_id" in too_big.json() and "timestamp" in too_big.json()
 
 
 def test_api_abuse_detection_unit_and_middleware_throttle(client: TestClient) -> None:
@@ -133,6 +135,7 @@ def test_api_abuse_detection_unit_and_middleware_throttle(client: TestClient) ->
     for _ in range(45):
         r = client.get("/api/v1/farms")
         if r.status_code == 429 and r.json().get("error_code") == "abuse_detected":
+            assert "correlation_id" in r.json() and "timestamp" in r.json()
             got_429 = True
             break
     assert got_429 is True

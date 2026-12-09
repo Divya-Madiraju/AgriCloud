@@ -147,6 +147,11 @@ def test_readiness_probe_exempt_from_rate_limit_middleware() -> None:
         assert tc.get("/api/v1/sample").status_code == 200
         limited = tc.get("/api/v1/sample")
         assert limited.status_code == 429
+        limited_body = limited.json()
+        assert limited_body["error_code"] == "rate_limit_exceeded"
+        assert limited_body["retry_after_seconds"] >= 1
+        assert "correlation_id" in limited_body and "timestamp" in limited_body
+        assert limited.headers.get("X-Content-Type-Options") == "nosniff"
 
         # /health/ready remains exempt even after normal API routes hit 429
         for _ in range(5):

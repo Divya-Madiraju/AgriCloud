@@ -14,6 +14,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from backend.app.core.config import get_settings
+from backend.app.core.exceptions import build_error_payload
 
 ACTIVE_ABUSE_DETECTORS: List["AbuseDetector"] = []
 ACTIVE_IDEMPOTENCY_STORES: List["IdempotencyStore"] = []
@@ -132,7 +133,10 @@ class ApiGovernanceMiddleware(BaseHTTPMiddleware):
         if blocked:
             return JSONResponse(
                 status_code=429,
-                content={"detail": "Suspicious API abuse spike detected; temporary cooldown active", "error_code": "abuse_detected"},
+                content=build_error_payload(
+                    "Suspicious API abuse spike detected; temporary cooldown active",
+                    "abuse_detected",
+                ),
                 headers={"Retry-After": str(retry_after), "X-API-Version": "v1"},
             )
 
@@ -144,7 +148,10 @@ class ApiGovernanceMiddleware(BaseHTTPMiddleware):
                 if int(raw_cl) > self.settings.max_json_body_bytes:
                     return JSONResponse(
                         status_code=413,
-                        content={"detail": "JSON request payload exceeds maximum allowed bytes", "error_code": "payload_too_large"},
+                        content=build_error_payload(
+                            "JSON request payload exceeds maximum allowed bytes",
+                            "payload_too_large",
+                        ),
                         headers={"X-API-Version": "v1"},
                     )
             except ValueError:
@@ -156,7 +163,10 @@ class ApiGovernanceMiddleware(BaseHTTPMiddleware):
             if len(body_bytes) > self.settings.max_json_body_bytes and not content_type.startswith("multipart/form-data"):
                 return JSONResponse(
                     status_code=413,
-                    content={"detail": "JSON request payload exceeds maximum allowed bytes", "error_code": "payload_too_large"},
+                    content=build_error_payload(
+                        "JSON request payload exceeds maximum allowed bytes",
+                        "payload_too_large",
+                    ),
                     headers={"X-API-Version": "v1"},
                 )
             body_hash = hashlib.sha256(body_bytes).hexdigest()
@@ -166,7 +176,10 @@ class ApiGovernanceMiddleware(BaseHTTPMiddleware):
                 if existing.body_hash != body_hash:
                     return JSONResponse(
                         status_code=409,
-                        content={"detail": "Idempotency-Key reused with different request payload", "error_code": "idempotency_conflict"},
+                        content=build_error_payload(
+                            "Idempotency-Key reused with different request payload",
+                            "idempotency_conflict",
+                        ),
                         headers={"X-API-Version": "v1"},
                     )
                 return Response(
