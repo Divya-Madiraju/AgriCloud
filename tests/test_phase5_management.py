@@ -7,25 +7,17 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 
+from tests.conftest import provision_test_user
+
+
 def test_enterprise_organization_subscription_permissions_and_notifications(client: TestClient) -> None:
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"org5_{uuid4().hex[:8]}@agricloud.io",
-            "password": "StrongPassword123!",
-            "full_name": "Org Admin",
-            "tenant_name": "AgriCorp Global",
-            "role_name": "admin",
-            "region": "South Asia",
-        },
-    )
-    assert reg.status_code == 201
-    headers = {"Authorization": f"Bearer {reg.json()['tokens']['access_token']}"}
+    data = provision_test_user(client, role="admin", org="AgriCorp Global", region="South Asia")
+    headers = {"Authorization": f"Bearer {data['tokens']['access_token']}"}
 
     # Get & Update Organization + Plan Tier
     org = client.get("/api/v1/admin/organization", headers=headers)
     assert org.status_code == 200
-    assert org.json()["name"] == "AgriCorp Global"
+    assert org.json()["name"].startswith("AgriCorp Global")
 
     upd = client.patch(
         "/api/v1/admin/organization",

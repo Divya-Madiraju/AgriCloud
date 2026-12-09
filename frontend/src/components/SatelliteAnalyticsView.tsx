@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Satellite, AlertTriangle, Layers } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { ErrorAlert } from "./ErrorAlert";
 import type { Field } from "../types/agricloud";
 
 interface SeriesPoint {
@@ -79,6 +80,7 @@ export const SatelliteAnalyticsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <ErrorAlert errors={[fieldsQ.error, tsQ.error, compareQ.error, batchMut.error]} />
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="font-semibold flex items-center gap-2">

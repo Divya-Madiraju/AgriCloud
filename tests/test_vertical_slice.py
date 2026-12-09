@@ -17,22 +17,13 @@ def _make_leaf_png() -> bytes:
     return buf.getvalue()
 
 
+from tests.conftest import provision_test_user
+
+
 def test_complete_agricultural_lifecycle_vertical_slice(client: TestClient) -> None:
-    # 1. Register admin/agronomist user
-    email = f"e2e_{uuid4().hex[:8]}@agricloud.io"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "EnterprisePassword123!",
-            "full_name": "Dr. Maya Verma",
-            "tenant_name": "AgriE2EOrg",
-            "role_name": "admin",
-            "region": "Punjab",
-        },
-    )
-    assert reg.status_code == 201
-    headers = {"Authorization": f"Bearer {reg.json()['tokens']['access_token']}"}
+    # 1. Provision admin user via enterprise SSO
+    data = provision_test_user(client, role="admin", org="AgriE2EOrg", region="Punjab")
+    headers = {"Authorization": f"Bearer {data['tokens']['access_token']}"}
 
     # 2. Farmer profile
     farmer = client.post(

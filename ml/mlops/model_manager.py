@@ -157,7 +157,12 @@ def run_tracked_experiment(
     }
 
 
-def deploy_model_version(db: Session, model_name: str, version: str) -> Dict[str, Any]:
+def deploy_model_version(
+    db: Session,
+    model_name: str,
+    version: str,
+    tenant_id: Optional[str] = None,
+) -> Dict[str, Any]:
     """Promote an existing registered ModelVersion to production champion."""
     target = (
         db.query(ModelVersion)
@@ -166,6 +171,15 @@ def deploy_model_version(db: Session, model_name: str, version: str) -> Dict[str
     )
     if not target:
         raise ValueError(f"Version '{version}' not found for model '{model_name}'")
+
+    if tenant_id is not None:
+        owner_exp = (
+            db.query(MLExperimentRun)
+            .filter(MLExperimentRun.model_name == model_name, MLExperimentRun.version == version)
+            .first()
+        )
+        if owner_exp and owner_exp.tenant_id != tenant_id:
+            raise ValueError(f"Version '{version}' not found for model '{model_name}' in tenant")
 
     db.query(ModelVersion).filter(ModelVersion.model_name == model_name).update({"is_production": False})
     target.is_production = True
@@ -189,6 +203,7 @@ def rollback_model_version(
     db: Session,
     model_name: str,
     target_version: Optional[str] = None,
+    tenant_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Roll back production pointer to target_version or the previous non-production version."""
     versions = (
@@ -197,16 +212,25 @@ def rollback_model_version(
         .order_by(ModelVersion.created_at.desc())
         .all()
     )
+    if tenant_id is not None:
+        foreign_versions = {
+            row[0]
+            for row in db.query(MLExperimentRun.version)
+            .filter(MLExperimentRun.model_name == model_name, MLExperimentRun.tenant_id != tenant_id)
+            .all()
+        }
+        versions = [v for v in versions if v.version not in foreign_versions]
+
     if len(versions) < 2 and not target_version:
         raise ValueError(f"No prior version available to roll back for '{model_name}'")
 
     if target_version:
-        return deploy_model_version(db, model_name, target_version)
+        return deploy_model_version(db, model_name, target_version, tenant_id=tenant_id)
 
     fallback = next((v for v in versions if not v.is_production), None)
     if not fallback:
         raise ValueError(f"No standby version available for '{model_name}'")
-    return deploy_model_version(db, model_name, fallback.version)
+    return deploy_model_version(db, model_name, fallback.version, tenant_id=tenant_id)
 
 
 def list_tenant_experiments(db: Session, tenant_id: str, model_name: Optional[str] = None) -> List[Dict[str, Any]]:

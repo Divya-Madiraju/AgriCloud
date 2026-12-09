@@ -29,6 +29,7 @@ from backend.app.db.session import get_db
 from backend.app.schemas.common import MessageResponse, PaginatedResponse
 from backend.app.schemas.iam import (
     ALLOWED_ROLES,
+    PUBLIC_REGISTER_ROLES,
     ApiKeyCreateRequest,
     ApiKeyOut,
     AuditLogOut,
@@ -55,6 +56,11 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     """Register a new user and multi-tenant organization, returning JWT access + refresh pair."""
     if payload.role_name not in ALLOWED_ROLES:
         raise HTTPException(status_code=422, detail=f"Invalid role '{payload.role_name}'")
+    if payload.role_name not in PUBLIC_REGISTER_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Public registration is not permitted for privileged role '{payload.role_name}'",
+        )
 
     if db.query(User).filter(User.email == payload.email.lower()).first():
         raise HTTPException(status_code=409, detail="Email already registered")

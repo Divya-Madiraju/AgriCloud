@@ -65,7 +65,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if auth_header
             else client_ip
         )
-        if request.url.path not in {"/health", "/metrics"}:
+        if request.url.path not in {"/health", "/health/ready", "/metrics"}:
             allowed, retry_after = self.limiter.allow(rate_key)
             if not allowed:
                 return JSONResponse(

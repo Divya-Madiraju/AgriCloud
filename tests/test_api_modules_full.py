@@ -8,21 +8,11 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 
+from tests.conftest import provision_test_user
+
+
 def _auth_headers(client: TestClient, role: str = "admin") -> tuple[dict, str]:
-    email = f"mod_{uuid4().hex[:8]}@agricloud.io"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "StrongPassword123!",
-            "full_name": f"Module {role}",
-            "tenant_name": f"Org-{uuid4().hex[:5]}",
-            "role_name": role,
-            "region": "South Asia",
-        },
-    )
-    assert reg.status_code == 201
-    data = reg.json()
+    data = provision_test_user(client, role=role, org="Org", region="South Asia")
     return {"Authorization": f"Bearer {data['tokens']['access_token']}"}, data["tokens"]["refresh_token"]
 
 

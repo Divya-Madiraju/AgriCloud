@@ -117,17 +117,9 @@ def test_cache_backend_hits_ttl_and_api_invalidation(client: TestClient) -> None
     assert stats["hits"] == 1 and stats["misses"] == 1 and stats["hit_ratio"] == 0.5
     assert cache.invalidate_prefix("k") == 1
 
-    email = f"cache_{uuid4().hex[:8]}@agricloud.io"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "StrongPassword123!",
-            "full_name": "Cache Admin",
-            "tenant_name": "CacheOrg",
-            "role_name": "admin",
-        },
-    ).json()
+    from tests.conftest import provision_test_user
+
+    reg = provision_test_user(client, role="admin", org="CacheOrg")
     headers = {"Authorization": f"Bearer {reg['tokens']['access_token']}"}
 
     p1 = client.get("/api/v1/enterprise/portfolio", headers=headers).json()

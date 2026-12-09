@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { Satellite, TrendingUp, Package, Landmark } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { ErrorAlert } from "./ErrorAlert";
 import type { Field } from "../types/agricloud";
 
 export const IntelligenceMarketView: React.FC = () => {
@@ -49,6 +50,7 @@ export const IntelligenceMarketView: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <ErrorAlert errors={[fieldsQ.error, satQ.error, yieldQ.error, financeQ.error, satMut.error, yieldMut.error, txMut.error]} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between mb-3">

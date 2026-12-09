@@ -6,22 +6,11 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from tests.conftest import provision_test_user
+
 
 def _register_user(client: TestClient, role: str = "farmer", org: str = "OrgA") -> dict:
-    email = f"user_{uuid4().hex[:8]}@agricloud.io"
-    resp = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "SecurePassword123!",
-            "full_name": f"Test {role}",
-            "tenant_name": f"{org}-{uuid4().hex[:4]}",
-            "role_name": role,
-            "region": "South Asia",
-        },
-    )
-    assert resp.status_code == 201, resp.text
-    return resp.json()
+    return provision_test_user(client, role=role, org=org, region="South Asia")
 
 
 def test_health_and_security_headers(client: TestClient) -> None:
@@ -110,3 +99,71 @@ def test_multitenant_isolation_and_rbac(client: TestClient) -> None:
     ok = client.get("/api/v1/admin/overview", headers=headers_admin)
     assert ok.status_code == 200
     assert ok.json()["user_count"] >= 1
+
+
+def test_public_registration_rejects_privileged_roles_and_protects_mlops(client: TestClient) -> None:
+    for blocked_role in ("admin", "researcher", "gov_official"):
+        res = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": f"blocked_{blocked_role}_{uuid4().hex[:6]}@agricloud.io",
+                "password": "StrongPassword123!",
+                "full_name": f"Blocked {blocked_role}",
+                "tenant_name": "AttackerOrg",
+                "role_name": blocked_role,
+            },
+        )
+        assert res.status_code == 403, f"Expected 403 for {blocked_role}, got {res.status_code}: {res.text}"
+
+    # Legitimate farmer public registration continues to succeed
+    farmer_res = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": f"ok_farmer_{uuid4().hex[:6]}@agricloud.io",
+            "password": "StrongPassword123!",
+            "full_name": "Valid Farmer",
+            "tenant_name": "ValidFarmOrg",
+            "role_name": "farmer",
+        },
+    )
+    assert farmer_res.status_code == 201
+    farmer_headers = {"Authorization": f"Bearer {farmer_res.json()['tokens']['access_token']}"}
+    farmer_id = farmer_res.json()["user"]["id"]
+
+    # Unauthorized farmer cannot self-promote or deploy/rollback shared ML models
+    assert (
+        client.patch(
+            f"/api/v1/auth/users/{farmer_id}/role",
+            headers=farmer_headers,
+            json={"role_name": "admin"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/mlops/models/crop_recommendation/deploy",
+            headers=farmer_headers,
+            json={"version": "v1.0.0"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/mlops/models/crop_recommendation/rollback",
+            headers=farmer_headers,
+            json={},
+        ).status_code
+        == 403
+    )
+
+    # Admin within same tenant can legitimately assign roles via IAM endpoint
+    admin_data = provision_test_user(client, role="admin", org="AdminPromoteOrg")
+    admin_headers = {"Authorization": f"Bearer {admin_data['tokens']['access_token']}"}
+    admin_id = admin_data["user"]["id"]
+    promote = client.patch(
+        f"/api/v1/auth/users/{admin_id}/role",
+        headers=admin_headers,
+        json={"role_name": "researcher"},
+    )
+    assert promote.status_code == 200
+    assert promote.json()["role_name"] == "researcher"

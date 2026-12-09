@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { Radio, Droplets, BatteryWarning, Activity } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { ErrorAlert } from "./ErrorAlert";
 import type { Field } from "../types/agricloud";
 
 export const IoTMonitoringView: React.FC = () => {
@@ -54,7 +55,9 @@ export const IoTMonitoringView: React.FC = () => {
   const simBatchMut = useMutation({
     mutationFn: () => {
       const targetDev = (devicesQ.data || []).find((d) => d.field_id === fieldId) || devicesQ.data?.[0];
-      if (!targetDev) return Promise.resolve();
+      if (!targetDev) {
+        return Promise.reject(new Error("Provision an IoT device before ingesting telemetry."));
+      }
       return apiFetch("/iot/telemetry/batch", {
         method: "POST",
         body: JSON.stringify([
@@ -77,6 +80,7 @@ export const IoTMonitoringView: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <ErrorAlert errors={[fieldsQ.error, devicesQ.error, summaryQ.error, devMut.error, simBatchMut.error]} />
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="font-semibold flex items-center gap-2">
@@ -93,10 +97,10 @@ export const IoTMonitoringView: React.FC = () => {
                 <option key={f.id} value={f.id}>{f.name}</option>
               ))}
             </select>
-            <button onClick={() => devMut.mutate()} disabled={!fieldId} className="px-3 py-1.5 rounded-lg bg-sky-600 disabled:opacity-50 text-white text-xs font-medium">
+            <button onClick={() => devMut.mutate()} disabled={!fieldId || devMut.isPending} className="px-3 py-1.5 rounded-lg bg-sky-600 disabled:opacity-50 text-white text-xs font-medium">
               + Provision Sensor
             </button>
-            <button onClick={() => simBatchMut.mutate()} disabled={!devicesQ.data?.length} className="px-3 py-1.5 rounded-lg bg-emerald-600 disabled:opacity-50 text-white text-xs font-medium">
+            <button onClick={() => simBatchMut.mutate()} disabled={!devicesQ.data?.length || simBatchMut.isPending} className="px-3 py-1.5 rounded-lg bg-emerald-600 disabled:opacity-50 text-white text-xs font-medium">
               Ingest Sensor Batch
             </button>
           </div>

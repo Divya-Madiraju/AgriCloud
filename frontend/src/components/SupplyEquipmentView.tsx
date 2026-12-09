@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Truck, Boxes, Wrench, Plus } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { ErrorAlert } from "./ErrorAlert";
 
 export const SupplyEquipmentView: React.FC = () => {
   const qc = useQueryClient();
@@ -81,6 +82,7 @@ export const SupplyEquipmentView: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <ErrorAlert errors={[addSupplier.error, addInventory.error, placeOrder.error, addEquipment.error]} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <h3 className="font-semibold flex items-center gap-2 mb-3"><Truck className="w-4 h-4 text-emerald-500" /> Verified Suppliers</h3>
