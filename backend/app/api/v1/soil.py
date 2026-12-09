@@ -72,12 +72,15 @@ async def bulk_upload_soil(
 
     raw = await file.read()
     filename = (file.filename or "").lower()
-    if filename.endswith(".csv"):
-        rows = parse_csv_bytes(raw)
-    elif filename.endswith(".json"):
-        rows = parse_json_bytes(raw)
-    else:
-        raise HTTPException(status_code=422, detail="Only .csv and .json soil files are supported")
+    try:
+        if filename.endswith(".csv"):
+            rows = parse_csv_bytes(raw)
+        elif filename.endswith(".json"):
+            rows = parse_json_bytes(raw)
+        else:
+            raise HTTPException(status_code=422, detail="Only .csv and .json soil files are supported")
+    except (UnicodeDecodeError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid soil upload payload: {exc}") from exc
 
     val_res = ingest_soil_records(rows)
     models = get_soil_models()

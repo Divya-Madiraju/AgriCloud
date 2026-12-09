@@ -125,6 +125,16 @@ class SatelliteIngestRequest(BaseModel):
     cloud_cover_pct: float = Field(default=4.0, ge=0.0, le=100.0)
 
 
+class SatelliteSceneItem(BaseModel):
+    provider: str = "sentinel-2"
+    red_band: float = Field(default=0.08, ge=0.0, le=1.0)
+    nir_band: float = Field(default=0.48, ge=0.0, le=1.0)
+    blue_band: float = Field(default=0.05, ge=0.0, le=1.0)
+    swir_band: float = Field(default=0.22, ge=0.0, le=1.0)
+    cloud_cover_pct: float = Field(default=5.0, ge=0.0, le=100.0)
+    captured_at: Optional[datetime] = None
+
+
 class SatelliteOut(OrmBase):
     id: str
     field_id: str

@@ -89,6 +89,49 @@ def test_cross_tenant_isolation_across_domain_resources(client: TestClient) -> N
         json={"field_id": field_a["id"], "device_uid": f"HIJ-{uuid4().hex[:5]}", "device_type": "probe"},
     ).status_code == 404
 
+    farmer_a = client.post(
+        "/api/v1/farmers",
+        headers=h_a,
+        json={"full_name": "Tenant A Farmer", "region": "West"},
+    ).json()
+    sup_a = client.post(
+        "/api/v1/supply/suppliers",
+        headers=h_a,
+        json={"name": "Tenant A Supplier", "category": "seed", "region": "West", "contact_email": "a@sup.io"},
+    ).json()
+
+    # Tenant B cannot attach optional foreign keys pointing to Tenant A resources or unknown IDs
+    assert client.post(
+        "/api/v1/farms",
+        headers=h_b,
+        json={"name": "Hijack Farmer Farm", "farmer_id": farmer_a["id"], "region": "West", "total_area_hectares": 5, "latitude": 20.0, "longitude": 75.0},
+    ).status_code == 404
+    assert client.post(
+        "/api/v1/weather/observations",
+        headers=h_b,
+        json={"farm_id": farm_a["id"], "region": "West", "temperature_c": 26.0, "humidity_pct": 60.0},
+    ).status_code == 404
+    assert client.post(
+        "/api/v1/finance/transactions",
+        headers=h_b,
+        json={"farm_id": farm_a["id"], "tx_type": "expense", "category": "seed", "amount": 100.0},
+    ).status_code == 404
+    assert client.post(
+        "/api/v1/supply/inventory",
+        headers=h_b,
+        json={"supplier_id": sup_a["id"], "sku": "HIJ-1", "name": "Seed", "category": "seed", "quantity": 10, "unit_price": 5.0},
+    ).status_code == 404
+    assert client.post(
+        "/api/v1/supply/orders",
+        headers=h_b,
+        json={"supplier_id": sup_a["id"], "item_name": "Seed", "quantity": 2, "total_amount": 10.0},
+    ).status_code == 404
+    assert client.post(
+        "/api/v1/equipment",
+        headers=h_b,
+        json={"farm_id": farm_a["id"], "name": "Hijack Tractor", "equipment_type": "tractor"},
+    ).status_code == 404
+
 
 def test_invalid_disease_upload_rejected(client: TestClient) -> None:
     r = client.post(
@@ -147,6 +190,11 @@ def test_readiness_probe_exempt_from_rate_limit_middleware() -> None:
         assert tc.get("/api/v1/sample").status_code == 200
         limited = tc.get("/api/v1/sample")
         assert limited.status_code == 429
+        limited_body = limited.json()
+        assert limited_body["error_code"] == "rate_limit_exceeded"
+        assert limited_body["retry_after_seconds"] >= 1
+        assert "correlation_id" in limited_body and "timestamp" in limited_body
+        assert limited.headers.get("X-Content-Type-Options") == "nosniff"
 
         # /health/ready remains exempt even after normal API routes hit 429
         for _ in range(5):

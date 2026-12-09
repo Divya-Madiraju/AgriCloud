@@ -76,3 +76,17 @@ def test_satellite_batch_ingest_timeseries_and_field_comparison(client: TestClie
     assert comp.status_code == 200
     assert len(comp.json()) == 2
     assert comp.json()[0]["field_id"] == f2["id"]
+
+    # Out-of-bounds reflectance or invalid ISO timestamp must fail cleanly with 422
+    bad_band = client.post(
+        f"/api/v1/satellite/fields/{f1['id']}/batch-ingest",
+        headers=headers,
+        json=[{"red_band": 1.8, "nir_band": 0.5}],
+    )
+    assert bad_band.status_code == 422
+    bad_ts = client.post(
+        f"/api/v1/satellite/fields/{f1['id']}/batch-ingest",
+        headers=headers,
+        json=[{"red_band": 0.1, "nir_band": 0.5, "captured_at": "invalid-date"}],
+    )
+    assert bad_ts.status_code == 422

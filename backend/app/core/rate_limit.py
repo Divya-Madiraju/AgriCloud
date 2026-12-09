@@ -13,6 +13,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from backend.app.core.config import get_settings
+from backend.app.core.exceptions import build_error_payload
 
 ACTIVE_LIMITERS: List["InMemoryRateLimiter"] = []
 
@@ -46,6 +47,15 @@ class InMemoryRateLimiter:
             return True, 0
 
 
+def _apply_security_headers(response: Response, path: str) -> Response:
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Cache-Control"] = "no-store" if path.startswith("/api/v1/auth") else "private, max-age=0"
+    return response
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Apply rate limiting and attach standard security headers to every response."""
 
@@ -68,15 +78,15 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if request.url.path not in {"/health", "/health/ready", "/metrics"}:
             allowed, retry_after = self.limiter.allow(rate_key)
             if not allowed:
-                return JSONResponse(
+                err_res = JSONResponse(
                     status_code=429,
-                    content={"detail": "Rate limit exceeded", "retry_after_seconds": retry_after},
+                    content=build_error_payload(
+                        "Rate limit exceeded",
+                        "rate_limit_exceeded",
+                        retry_after_seconds=retry_after,
+                    ),
                     headers={"Retry-After": str(retry_after)},
                 )
+                return _apply_security_headers(err_res, request.url.path)
         response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/v1/auth") else "private, max-age=0"
-        return response
+        return _apply_security_headers(response, request.url.path)

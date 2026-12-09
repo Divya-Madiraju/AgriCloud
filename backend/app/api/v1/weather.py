@@ -5,7 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_user, pagination_params
+from backend.app.api.deps import get_current_user, get_tenant_record_or_404, pagination_params
+from backend.app.db.models.agriculture import Farm
 from backend.app.db.models.iam import User
 from backend.app.db.models.operations import WeatherObservation
 from backend.app.db.models.platform import Notification
@@ -24,6 +25,7 @@ def ingest_weather(
     db: Session = Depends(get_db),
 ) -> WeatherOut:
     """Ingest weather observation and run Model 07 (Weather Risk Prediction)."""
+    get_tenant_record_or_404(db, Farm, payload.farm_id, current_user.tenant_id, "Farm")
     model = get_weather_risk_model()
     risk = model.predict(
         temperature_c=payload.temperature_c,

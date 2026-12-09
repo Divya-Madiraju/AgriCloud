@@ -172,3 +172,32 @@ def test_pagination_across_farms(
     assert len(p1.json()["items"]) == 2
     assert len(p2.json()["items"]) == 2
     assert p1.json()["items"][0]["id"] != p2.json()["items"][0]["id"]
+
+
+def test_list_endpoints_bounded_limit_offset_and_validation(
+    module_client: TestClient,
+    role_tokens: dict[str, dict[str, str]],
+) -> None:
+    headers = role_tokens["supplier"]
+    for idx in range(4):
+        res = module_client.post(
+            "/api/v1/supply/suppliers",
+            headers=headers,
+            json={
+                "name": f"Bound Supplier {idx}",
+                "category": "seeds",
+                "region": "Punjab",
+                "contact_email": f"sup{idx}@agri.io",
+            },
+        )
+        assert res.status_code == 201
+
+    page_a = module_client.get("/api/v1/supply/suppliers?limit=2&offset=0", headers=headers)
+    page_b = module_client.get("/api/v1/supply/suppliers?limit=2&offset=2", headers=headers)
+    assert page_a.status_code == 200 and len(page_a.json()) == 2
+    assert page_b.status_code == 200 and len(page_b.json()) == 2
+    assert {r["id"] for r in page_a.json()}.isdisjoint({r["id"] for r in page_b.json()})
+
+    assert module_client.get("/api/v1/supply/suppliers?limit=0", headers=headers).status_code == 422
+    assert module_client.get("/api/v1/supply/suppliers?limit=501", headers=headers).status_code == 422
+    assert module_client.get("/api/v1/iot/devices?offset=-1", headers=headers).status_code == 422

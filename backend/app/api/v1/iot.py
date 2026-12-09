@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, status
 from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_user
+from backend.app.api.deps import get_current_user, list_bounds_params
 from backend.app.core.metrics import IOT_READINGS_INGESTED_TOTAL
 from backend.app.db.models.agriculture import Field
 from backend.app.db.models.iam import User
@@ -54,8 +54,20 @@ def register_iot_device(
 
 
 @router.get("/devices")
-def list_iot_devices(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list:
-    rows = db.query(IoTDevice).filter(IoTDevice.tenant_id == current_user.tenant_id).all()
+def list_iot_devices(
+    current_user: User = Depends(get_current_user),
+    bounds: tuple[int, int] = Depends(list_bounds_params),
+    db: Session = Depends(get_db),
+) -> list:
+    limit, offset = bounds
+    rows = (
+        db.query(IoTDevice)
+        .filter(IoTDevice.tenant_id == current_user.tenant_id)
+        .order_by(IoTDevice.created_at.desc(), IoTDevice.id.asc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
     return [
         {
             "id": d.id,
@@ -123,12 +135,18 @@ def ingest_sensor_reading(
 
 
 @router.get("/telemetry")
-def list_telemetry(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list:
+def list_telemetry(
+    current_user: User = Depends(get_current_user),
+    bounds: tuple[int, int] = Depends(list_bounds_params),
+    db: Session = Depends(get_db),
+) -> list:
+    limit, offset = bounds
     rows = (
         db.query(SensorReading)
         .filter(SensorReading.tenant_id == current_user.tenant_id)
-        .order_by(SensorReading.recorded_at.desc())
-        .limit(50)
+        .order_by(SensorReading.recorded_at.desc(), SensorReading.id.asc())
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return [
@@ -185,12 +203,16 @@ def update_iot_device(
 
 @router.post("/telemetry/batch", status_code=status.HTTP_201_CREATED)
 def ingest_telemetry_batch_endpoint(
-    readings: List[Dict[str, Any]] = Body(...),
+    readings: List[SensorReadingCreate] = Body(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Ingest batch IoT sensor telemetry with anomaly detection and automated alerting."""
-    return ingest_telemetry_batch(db=db, tenant_id=current_user.tenant_id, readings=readings)
+    return ingest_telemetry_batch(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        readings=[item.model_dump() for item in readings],
+    )
 
 
 @router.get("/fields/{field_id}/summary")

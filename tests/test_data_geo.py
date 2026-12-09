@@ -53,3 +53,48 @@ def test_geospatial_polygon_and_distance() -> None:
 
     with pytest.raises(AgriCloudError):
         validate_polygon_geojson({"type": "Point", "coordinates": [75.85, 30.90]})
+
+
+def test_soil_bulk_upload_malformed_json_and_csv_return_422(client) -> None:
+    from uuid import uuid4
+
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": f"soilval_{uuid4().hex[:6]}@agricloud.io",
+            "password": "StrongPassword123!",
+            "full_name": "Soil Tester",
+            "tenant_name": f"SoilOrg-{uuid4().hex[:4]}",
+            "role_name": "farmer",
+        },
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['tokens']['access_token']}"}
+    farm = client.post(
+        "/api/v1/farms",
+        headers=headers,
+        json={"name": "Soil Farm", "region": "Punjab", "total_area_hectares": 10, "latitude": 30.9, "longitude": 75.8},
+    ).json()
+    field = client.post(
+        "/api/v1/fields",
+        headers=headers,
+        json={
+            "farm_id": farm["id"],
+            "name": "Soil Plot",
+            "boundary_geojson": {"type": "Polygon", "coordinates": [[[75.8, 30.9], [75.81, 30.9], [75.81, 30.91], [75.8, 30.91], [75.8, 30.9]]]},
+        },
+    ).json()
+
+    bad_json = client.post(
+        f"/api/v1/soil/samples/bulk-upload?field_id={field['id']}",
+        headers=headers,
+        files={"file": ("broken.json", b"{not valid json", "application/json")},
+    )
+    assert bad_json.status_code == 422
+    assert "Invalid soil upload payload" in bad_json.json()["detail"]
+
+    bad_utf8 = client.post(
+        f"/api/v1/soil/samples/bulk-upload?field_id={field['id']}",
+        headers=headers,
+        files={"file": ("broken.csv", b"\xff\xfe\x00\x80", "text/csv")},
+    )
+    assert bad_utf8.status_code == 422

@@ -38,13 +38,21 @@ class ResourceNotFoundError(AgriCloudError):
         super().__init__(f"{resource} '{identifier}' not found", status_code=404, code="not_found")
 
 
-def _error_payload(detail: object, error_code: str) -> dict:
-    return {
+def build_error_payload(detail: object, error_code: str, **extra: object) -> dict:
+    """Build standardized JSON error response envelope with correlation metadata."""
+    payload = {
         "detail": detail,
         "error_code": error_code,
         "correlation_id": request_id_ctx.get(),
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+    if extra:
+        payload.update(extra)
+    return payload
+
+
+def _error_payload(detail: object, error_code: str) -> dict:
+    return build_error_payload(detail, error_code)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
