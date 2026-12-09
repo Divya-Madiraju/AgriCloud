@@ -7,13 +7,13 @@ import logging
 import sys
 from typing import Any, Dict
 
-from pythonjsonlogger import jsonlogger
+from pythonjsonlogger.json import JsonFormatter
 
 request_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 tenant_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("tenant_id", default="-")
 
 
-class ContextJsonFormatter(jsonlogger.JsonFormatter):
+class ContextJsonFormatter(JsonFormatter):
     """Inject correlation and tenant metadata into structured log records."""
 
     def add_fields(

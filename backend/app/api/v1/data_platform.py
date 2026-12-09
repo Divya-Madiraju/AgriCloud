@@ -194,7 +194,7 @@ def promote_bronze_partition(
     if not part:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lake partition not found in tenant")
     if part.zone != "bronze":
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Only bronze partitions can be promoted to silver")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Only bronze partitions can be promoted to silver")
 
     lake = MedallionDataLake()
     return lake.promote_bronze_to_silver(
