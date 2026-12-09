@@ -107,6 +107,14 @@ def pagination_params(
     return page, page_size
 
 
+def list_bounds_params(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> Tuple[int, int]:
+    """Return validated (limit, offset) bounds for list endpoints to prevent unbounded scans."""
+    return limit, offset
+
+
 def get_tenant_record_or_404(
     db: Session,
     model: type[Any],
