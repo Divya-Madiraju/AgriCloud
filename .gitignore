@@ -62,3 +62,7 @@ Thumbs.db
 # Logs
 *.log
 logs/
+
+ # SQLite temporary files
+*.db-shm
+*.db-wal
