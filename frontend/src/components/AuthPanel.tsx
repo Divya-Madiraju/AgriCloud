@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { z } from "zod";
 import { apiFetch } from "../api/client";
 import { useAuthStore } from "../store/authStore";
@@ -9,17 +9,23 @@ const registerSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
   full_name: z.string().min(2, "Full name required"),
   tenant_name: z.string().min(2, "Organization name required"),
-  role_name: z.enum(["farmer", "agronomist", "researcher", "supplier", "business", "admin", "gov_official", "analyst"]),
+  role_name: z.enum(["farmer", "agronomist", "supplier", "business", "analyst"]),
   region: z.string().min(2),
 });
 
 interface AuthPanelProps {
   onBack?: () => void;
+  initialMode?: "login" | "register";
 }
 
-export const AuthPanel: React.FC<AuthPanelProps> = ({ onBack }) => {
+export const AuthPanel: React.FC<AuthPanelProps> = ({ onBack, initialMode = "register" }) => {
   const setAuth = useAuthStore((s) => s.setAuth);
-  const [mode, setMode] = useState<"login" | "register">("register");
+  const redirectReason = useAuthStore((s) => s.redirectReason);
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -103,6 +109,12 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ onBack }) => {
           </button>
         </div>
 
+        {redirectReason === "expired" && !error && (
+          <div role="status" className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-sm">
+            Your session expired. Please sign in again.
+          </div>
+        )}
+
         {error && (
           <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm">
             {error}
@@ -141,11 +153,8 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ onBack }) => {
                   >
                     <option value="farmer">Farmer</option>
                     <option value="agronomist">Agronomist</option>
-                    <option value="researcher">Researcher</option>
                     <option value="supplier">Supplier</option>
                     <option value="business">Business</option>
-                    <option value="admin">Admin</option>
-                    <option value="gov_official">Gov Official</option>
                     <option value="analyst">Data Analyst</option>
                   </select>
                 </div>

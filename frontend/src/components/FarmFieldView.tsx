@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { MapPin, FlaskConical, Sparkles, PlusCircle } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { ErrorAlert } from "./ErrorAlert";
 import type { CropRecommendation, Farm, Field, SoilSample } from "../types/agricloud";
 
 export const FarmFieldView: React.FC = () => {
@@ -141,6 +142,7 @@ export const FarmFieldView: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <ErrorAlert errors={[createFarm.error, createField.error, submitSoilAndRecommend.error]} />
       {statusMsg && (
         <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-sm">
           {statusMsg}

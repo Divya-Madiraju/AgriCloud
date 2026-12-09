@@ -8,22 +8,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+from tests.conftest import provision_test_user
+
+
 def _auth_headers(client: TestClient, role: str = "admin") -> dict[str, str]:
-    email = f"dp_{uuid4().hex[:8]}@agricloud.io"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "StrongPassword123!",
-            "full_name": f"Data Eng {role}",
-            "tenant_name": f"DataOrg-{uuid4().hex[:6]}",
-            "role_name": role,
-            "region": "Punjab",
-        },
-    )
-    assert reg.status_code == 201
-    token = reg.json()["tokens"]["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    data = provision_test_user(client, role=role, org="DataOrg", region="Punjab")
+    return {"Authorization": f"Bearer {data['tokens']['access_token']}"}
 
 
 def _create_farm_field(client: TestClient, headers: dict[str, str]) -> tuple[str, str]:

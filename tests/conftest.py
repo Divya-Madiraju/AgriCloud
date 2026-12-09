@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.app.core.cache import GLOBAL_CACHE
 from backend.app.core.governance import ACTIVE_ABUSE_DETECTORS, ACTIVE_IDEMPOTENCY_STORES
 from backend.app.core.rate_limit import ACTIVE_LIMITERS
+from backend.app.core.security import mint_oidc_id_token
+from backend.app.schemas.iam import PUBLIC_REGISTER_ROLES
 from backend.app.db.base import Base
 import backend.app.db.models  # noqa: F401
 from backend.app.db.seed import seed_reference_data
@@ -78,3 +80,39 @@ def client(test_db_engine) -> Generator[TestClient, None, None]:
         yield tc
     app.dependency_overrides.clear()
     _reset_runtime_state()
+
+
+def provision_test_user(
+    tc: TestClient,
+    role: str = "farmer",
+    org: str = "AgriOrg",
+    region: str = "South Asia",
+    email: str | None = None,
+) -> dict:
+    """Register public roles via /auth/register or provision privileged roles via signed enterprise OIDC."""
+    from uuid import uuid4
+
+    user_email = email or f"{role}_{uuid4().hex[:8]}@agricloud.io"
+    tenant_name = f"{org}-{uuid4().hex[:5]}"
+    if role in PUBLIC_REGISTER_ROLES:
+        res = tc.post(
+            "/api/v1/auth/register",
+            json={
+                "email": user_email,
+                "password": "StrongPassword123!",
+                "full_name": f"Test {role}",
+                "tenant_name": tenant_name,
+                "role_name": role,
+                "region": region,
+            },
+        )
+        assert res.status_code == 201, res.text
+        return res.json()
+
+    id_tok = mint_oidc_id_token(email=user_email, full_name=f"SSO {role}", role=role)
+    res = tc.post(
+        "/api/v1/auth/oidc/token",
+        json={"id_token": id_tok, "tenant_name": tenant_name},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()

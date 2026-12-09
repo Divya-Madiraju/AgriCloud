@@ -18,21 +18,12 @@ from ml.pipelines.crop_recommender import get_crop_recommender
 ROOT = Path(__file__).resolve().parent.parent
 
 
+from tests.conftest import provision_test_user
+
+
 def _auth(client: TestClient, role: str = "admin") -> dict[str, str]:
-    email = f"p8_{uuid4().hex[:8]}@agricloud.io"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "StrongPassword123!",
-            "full_name": f"Ops {role}",
-            "tenant_name": f"OpsOrg-{uuid4().hex[:6]}",
-            "role_name": role,
-            "region": "Punjab",
-        },
-    )
-    assert reg.status_code == 201
-    return {"Authorization": f"Bearer {reg.json()['tokens']['access_token']}"}
+    data = provision_test_user(client, role=role, org="OpsOrg", region="Punjab")
+    return {"Authorization": f"Bearer {data['tokens']['access_token']}"}
 
 
 def test_tracing_readiness_metrics_and_backup_verify(client: TestClient, tmp_path, monkeypatch) -> None:

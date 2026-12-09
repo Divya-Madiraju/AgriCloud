@@ -44,18 +44,12 @@ def test_weather_and_market_connectors() -> None:
     assert len(mkt.rejected_rows) == 1
 
 
+from tests.conftest import provision_test_user
+
+
 def test_integration_hub_api_webhooks_and_connectors(client: TestClient) -> None:
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"int_{uuid4().hex[:8]}@agricloud.io",
-            "password": "StrongPassword123!",
-            "full_name": "Integration Lead",
-            "tenant_name": f"IntOrg-{uuid4().hex[:4]}",
-            "role_name": "admin",
-        },
-    )
-    headers = {"Authorization": f"Bearer {reg.json()['tokens']['access_token']}"}
+    reg = provision_test_user(client, role="admin", org="IntOrg")
+    headers = {"Authorization": f"Bearer {reg['tokens']['access_token']}"}
 
     bad_url = client.post(
         "/api/v1/integrations/webhooks",

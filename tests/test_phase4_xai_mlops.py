@@ -36,23 +36,17 @@ def test_xai_local_attributions_and_counterfactuals() -> None:
         explain_prediction("unknown_model", {})
 
 
+from tests.conftest import provision_test_user
+
+
 def test_multi_algorithm_benchmark_and_retrain_api(client: TestClient) -> None:
     bench_crop = benchmark_task_models("crop_recommendation")
     assert bench_crop["champion"] in {"RandomForestClassifier", "ExtraTreesClassifier", "GradientBoostingClassifier", "LogisticRegression"}
     assert len(bench_crop["leaderboard"]) == 4
     assert bench_crop["leaderboard"][0]["mean_score"] >= 0.85
 
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"xai_{uuid4().hex[:8]}@agricloud.io",
-            "password": "StrongPassword123!",
-            "full_name": "MLOps Lead",
-            "tenant_name": f"MLOrg-{uuid4().hex[:4]}",
-            "role_name": "researcher",
-        },
-    )
-    headers = {"Authorization": f"Bearer {reg.json()['tokens']['access_token']}"}
+    reg = provision_test_user(client, role="researcher", org="MLOrg")
+    headers = {"Authorization": f"Bearer {reg['tokens']['access_token']}"}
 
     ex = client.post(
         "/api/v1/mlops/explain",

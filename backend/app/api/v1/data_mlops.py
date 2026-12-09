@@ -7,7 +7,8 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_user, require_roles
+from backend.app.api.deps import get_current_user, require_permissions, require_roles
+from backend.app.services.audit_service import record_audit
 from backend.app.db.models.agriculture import Field
 from backend.app.db.models.iam import User
 from backend.app.db.models.intelligence import DriftReport, ModelVersion
@@ -175,12 +176,29 @@ def list_experiments(
 def deploy_model(
     model_name: str,
     version: str = Body(..., embed=True),
-    _current_user: User = Depends(require_roles("admin", "researcher")),
+    current_user: User = Depends(require_roles("admin", "researcher")),
+    _perm_user: User = Depends(require_permissions("ml:manage")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Promote a specific ModelVersion to active production champion."""
     try:
-        return deploy_model_version(db=db, model_name=model_name, version=version)
+        result = deploy_model_version(
+            db=db,
+            model_name=model_name,
+            version=version,
+            tenant_id=current_user.tenant_id,
+        )
+        record_audit(
+            db,
+            tenant_id=current_user.tenant_id,
+            actor_user_id=current_user.id,
+            action="mlops.model_deployed",
+            resource_type="ai_model",
+            resource_id=model_name,
+            details={"version": version, "previous_version": result.get("previous_version")},
+        )
+        db.commit()
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -189,12 +207,29 @@ def deploy_model(
 def rollback_model(
     model_name: str,
     target_version: str | None = Body(default=None, embed=True),
-    _current_user: User = Depends(require_roles("admin", "researcher")),
+    current_user: User = Depends(require_roles("admin", "researcher")),
+    _perm_user: User = Depends(require_permissions("ml:manage")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Roll back production pointer to target_version or prior standby version."""
     try:
-        return rollback_model_version(db=db, model_name=model_name, target_version=target_version)
+        result = rollback_model_version(
+            db=db,
+            model_name=model_name,
+            target_version=target_version,
+            tenant_id=current_user.tenant_id,
+        )
+        record_audit(
+            db,
+            tenant_id=current_user.tenant_id,
+            actor_user_id=current_user.id,
+            action="mlops.model_rolled_back",
+            resource_type="ai_model",
+            resource_id=model_name,
+            details={"deployed_version": result.get("deployed_version"), "target_version": target_version},
+        )
+        db.commit()
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

@@ -66,17 +66,9 @@ def test_oidc_sso_exchange_and_jwt_logout_jti_revocation(client: TestClient) -> 
 
 
 def test_idempotency_key_replay_conflict_payload_guard_and_headers(client: TestClient) -> None:
-    email = f"gov_{uuid4().hex[:8]}@agricloud.io"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "StrongPassword123!",
-            "full_name": "Gov Admin",
-            "tenant_name": "GovFarmOrg",
-            "role_name": "admin",
-        },
-    ).json()
+    from tests.conftest import provision_test_user
+
+    reg = provision_test_user(client, role="admin", org="GovFarmOrg")
     headers = {"Authorization": f"Bearer {reg['tokens']['access_token']}"}
 
     idem_key = f"farm-create-{uuid4().hex[:8]}"

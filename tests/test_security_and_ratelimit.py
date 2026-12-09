@@ -124,3 +124,32 @@ def test_invalid_disease_upload_rejected(client: TestClient) -> None:
         files={"image": ("not_an_image.txt", b"hello world", "text/plain")},
     )
     assert bad.status_code == 422
+
+
+def test_readiness_probe_exempt_from_rate_limit_middleware() -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient as LocalTestClient
+    from backend.app.core.rate_limit import RateLimitMiddleware
+
+    probe_app = FastAPI()
+    probe_app.add_middleware(RateLimitMiddleware, max_requests=2, window_seconds=60)
+
+    @probe_app.get("/health/ready")
+    def _ready() -> dict:
+        return {"ready": True}
+
+    @probe_app.get("/api/v1/sample")
+    def _sample() -> dict:
+        return {"ok": True}
+
+    with LocalTestClient(probe_app) as tc:
+        assert tc.get("/api/v1/sample").status_code == 200
+        assert tc.get("/api/v1/sample").status_code == 200
+        limited = tc.get("/api/v1/sample")
+        assert limited.status_code == 429
+
+        # /health/ready remains exempt even after normal API routes hit 429
+        for _ in range(5):
+            ready = tc.get("/health/ready")
+            assert ready.status_code == 200
+            assert ready.json()["ready"] is True

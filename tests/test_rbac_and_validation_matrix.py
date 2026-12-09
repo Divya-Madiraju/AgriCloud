@@ -30,22 +30,15 @@ def module_client(test_db_engine) -> Generator[TestClient, None, None]:
     app.dependency_overrides.clear()
 
 
+from tests.conftest import provision_test_user
+
+
 @pytest.fixture(scope="module")
 def role_tokens(module_client: TestClient) -> dict[str, dict[str, str]]:
     tokens: dict[str, dict[str, str]] = {}
     for role in ["admin", "farmer", "agronomist", "researcher", "supplier", "business", "gov_official", "analyst"]:
-        r = module_client.post(
-            "/api/v1/auth/register",
-            json={
-                "email": f"mtx_{role}_{uuid4().hex[:6]}@agricloud.io",
-                "password": "StrongPassword123!",
-                "full_name": f"Matrix {role}",
-                "tenant_name": f"MatrixOrg-{role}",
-                "role_name": role,
-            },
-        )
-        assert r.status_code == 201
-        tokens[role] = {"Authorization": f"Bearer {r.json()['tokens']['access_token']}"}
+        data = provision_test_user(module_client, role=role, org=f"MatrixOrg-{role}")
+        tokens[role] = {"Authorization": f"Bearer {data['tokens']['access_token']}"}
     return tokens
 
 

@@ -7,21 +7,12 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 
+from tests.conftest import provision_test_user
+
+
 def _auth(client: TestClient, role: str = "admin") -> dict[str, str]:
-    email = f"p7_{uuid4().hex[:8]}@agricloud.io"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "StrongPassword123!",
-            "full_name": f"Phase7 {role}",
-            "tenant_name": f"AgriAI-{uuid4().hex[:6]}",
-            "role_name": role,
-            "region": "Punjab",
-        },
-    )
-    assert reg.status_code == 201
-    return {"Authorization": f"Bearer {reg.json()['tokens']['access_token']}"}
+    data = provision_test_user(client, role=role, org="AgriAI", region="Punjab")
+    return {"Authorization": f"Bearer {data['tokens']['access_token']}"}
 
 
 def _create_field_and_telemetry(client: TestClient, headers: dict[str, str]) -> str:

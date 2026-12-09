@@ -174,19 +174,13 @@ def test_phase4_tenant_isolation_and_rbac(p4_client: TestClient) -> None:
     ).status_code == 403
 
 
+from tests.conftest import provision_test_user
+
+
 @pytest.mark.parametrize("model_name", ["crop_yield_forecasting", "soil_suitability_prediction"])
 def test_phase4_retrain_regression_models(p4_client: TestClient, model_name: str) -> None:
-    r = p4_client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"ret_{model_name}_{uuid4().hex[:5]}@agricloud.io",
-            "password": "StrongPassword123!",
-            "full_name": "Retrain Admin",
-            "tenant_name": f"RetOrg-{uuid4().hex[:4]}",
-            "role_name": "admin",
-        },
-    )
-    h = {"Authorization": f"Bearer {r.json()['tokens']['access_token']}"}
+    data = provision_test_user(p4_client, role="admin", org=f"RetOrg-{model_name}")
+    h = {"Authorization": f"Bearer {data['tokens']['access_token']}"}
     res = p4_client.post(
         "/api/v1/mlops/retrain",
         headers=h,

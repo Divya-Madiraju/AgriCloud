@@ -20,6 +20,16 @@ ALLOWED_ROLES = {
     "analyst",
 }
 
+PUBLIC_REGISTER_ROLES = {
+    "farmer",
+    "agronomist",
+    "supplier",
+    "business",
+    "analyst",
+}
+
+PRIVILEGED_ROLES = ALLOWED_ROLES - PUBLIC_REGISTER_ROLES
+
 
 class RegisterRequest(BaseModel):
     email: EmailStr

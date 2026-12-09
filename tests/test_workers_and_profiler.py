@@ -54,18 +54,10 @@ def test_worker_retry_and_api_integration(client: TestClient) -> None:
     assert job.status == "succeeded"
     assert job.retries == 1
 
-    # API test for profiler, lineage, worker dispatch, and report export
-    auth = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": f"wrk_{uuid4().hex[:8]}@agricloud.io",
-            "password": "StrongPassword123!",
-            "full_name": "Worker Admin",
-            "tenant_name": f"WrkOrg-{uuid4().hex[:4]}",
-            "role_name": "admin",
-        },
-    )
-    headers = {"Authorization": f"Bearer {auth.json()['tokens']['access_token']}"}
+    from tests.conftest import provision_test_user
+
+    auth = provision_test_user(client, role="admin", org="WrkOrg")
+    headers = {"Authorization": f"Bearer {auth['tokens']['access_token']}"}
 
     prof = client.post(
         "/api/v1/data-engineering/profile",

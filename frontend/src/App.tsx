@@ -17,7 +17,7 @@ import {
   Bell,
   Database,
 } from "lucide-react";
-import { apiFetch } from "./api/client";
+import { apiFetch, logoutSession } from "./api/client";
 import { AuthPanel } from "./components/AuthPanel";
 import { AgronomyOpsView } from "./components/AgronomyOpsView";
 import { DataEngineeringView } from "./components/DataEngineeringView";
@@ -40,7 +40,11 @@ type TabId = "overview" | "enterprise" | "farms" | "agronomy" | "satellite" | "i
 
 const DashboardShell: React.FC = () => {
   const qc = useQueryClient();
-  const { user, logout, darkMode, toggleDarkMode } = useAuthStore();
+  const { user, darkMode, toggleDarkMode } = useAuthStore();
+  const handleLogout = async () => {
+    await logoutSession();
+    qc.clear();
+  };
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [showNotifs, setShowNotifs] = useState(false);
 
@@ -117,7 +121,7 @@ const DashboardShell: React.FC = () => {
               {darkMode ? "Light" : "Dark"}
             </button>
             <button
-              onClick={logout}
+              onClick={handleLogout}
               className="flex-1 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 text-xs flex items-center justify-center gap-1"
             >
               <LogOut className="w-3.5 h-3.5" /> Logout
@@ -209,13 +213,23 @@ const DashboardShell: React.FC = () => {
 
 export const AppContent: React.FC = () => {
   const user = useAuthStore((s) => s.user);
+  const redirectToLogin = useAuthStore((s) => s.redirectToLogin);
+  const clearRedirect = useAuthStore((s) => s.clearRedirect);
   const [showAuth, setShowAuth] = useState(false);
 
   if (user) {
     return <DashboardShell />;
   }
-  if (showAuth) {
-    return <AuthPanel onBack={() => setShowAuth(false)} />;
+  if (redirectToLogin || showAuth) {
+    return (
+      <AuthPanel
+        initialMode={redirectToLogin ? "login" : "register"}
+        onBack={() => {
+          clearRedirect();
+          setShowAuth(false);
+        }}
+      />
+    );
   }
   return <LandingPage onGetStarted={() => setShowAuth(true)} />;
 };

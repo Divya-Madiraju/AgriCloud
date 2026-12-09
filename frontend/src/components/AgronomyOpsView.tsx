@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CloudRain, Bug, Droplets, Sprout } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { ErrorAlert, extractErrorMessage } from "./ErrorAlert";
 import type { Field } from "../types/agricloud";
 
 export const AgronomyOpsView: React.FC = () => {
@@ -23,6 +24,8 @@ export const AgronomyOpsView: React.FC = () => {
   const [moisture, setMoisture] = useState("22");
   const [pestResult, setPestResult] = useState<string | null>(null);
   const [diseaseResult, setDiseaseResult] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const weatherMut = useMutation({
     mutationFn: () =>
@@ -70,19 +73,32 @@ export const AgronomyOpsView: React.FC = () => {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !fieldId) return;
-    const form = new FormData();
-    form.append("field_id", fieldId);
-    form.append("crop_name", cropName);
-    form.append("image", file);
-    const res = await apiFetch<{ predicted_disease: string; confidence: number; treatment_plan: string }>("/disease/detect", {
-      method: "POST",
-      body: form,
-    });
-    setDiseaseResult(`${res.predicted_disease} (${Math.round(res.confidence * 100)}%): ${res.treatment_plan}`);
+    setUploadError(null);
+    setUploadingImage(true);
+    try {
+      const form = new FormData();
+      form.append("field_id", fieldId);
+      form.append("crop_name", cropName);
+      form.append("image", file);
+      const res = await apiFetch<{ predicted_disease: string; confidence: number; treatment_plan: string }>("/disease/detect", {
+        method: "POST",
+        body: form,
+      });
+      setDiseaseResult(`${res.predicted_disease} (${Math.round(res.confidence * 100)}%): ${res.treatment_plan}`);
+    } catch (err) {
+      setUploadError(extractErrorMessage(err) || "Disease image upload failed");
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
   };
 
   return (
     <div className="space-y-6">
+      <ErrorAlert
+        message={uploadError}
+        errors={[weatherMut.error, irrMut.error, fertMut.error, pestMut.error]}
+      />
       <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap gap-3 items-center">
         <span className="text-xs font-semibold uppercase text-slate-500">Active Field:</span>
         <select value={fieldId} onChange={(e) => setSelectedField(e.target.value)} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
@@ -101,7 +117,7 @@ export const AgronomyOpsView: React.FC = () => {
             <input value={humidity} onChange={(e) => setHumidity(e.target.value)} className="px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
             <input value={rain} onChange={(e) => setRain(e.target.value)} className="px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
           </div>
-          <button onClick={() => weatherMut.mutate()} className="px-4 py-2 rounded-lg bg-sky-600 text-white text-sm font-medium">Analyze Weather Risk</button>
+          <button onClick={() => weatherMut.mutate()} disabled={weatherMut.isPending} className="px-4 py-2 rounded-lg bg-sky-600 disabled:opacity-50 text-white text-sm font-medium">Analyze Weather Risk</button>
           <ul className="mt-3 space-y-1 text-xs">
             {(weatherQ.data?.items || []).slice(0, 3).map((w) => (
               <li key={w.id} className="p-2 rounded bg-slate-50 dark:bg-slate-800/70">
@@ -116,7 +132,7 @@ export const AgronomyOpsView: React.FC = () => {
           <div className="space-y-3">
             <label className="block text-xs text-slate-500">
               Upload Leaf Image (PNG/JPG) for PyTorch LeafDiseaseNet
-              <input type="file" accept="image/*" onChange={handleImageUpload} disabled={!fieldId} className="mt-1 block w-full text-xs" />
+              <input type="file" accept="image/*" onChange={handleImageUpload} disabled={!fieldId || uploadingImage} className="mt-1 block w-full text-xs" />
             </label>
             {diseaseResult && <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-xs">{diseaseResult}</div>}
             <button onClick={() => pestMut.mutate()} disabled={!fieldId} className="px-4 py-2 rounded-lg bg-amber-600 disabled:opacity-50 text-white text-sm font-medium">

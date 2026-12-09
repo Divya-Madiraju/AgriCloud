@@ -11,21 +11,12 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 
+from tests.conftest import provision_test_user
+
+
 def _auth(client: TestClient, role: str = "admin") -> dict[str, str]:
-    email = f"p7api_{uuid4().hex[:8]}@agricloud.io"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "password": "StrongPassword123!",
-            "full_name": f"AI Studio {role}",
-            "tenant_name": f"StudioOrg-{uuid4().hex[:6]}",
-            "role_name": role,
-            "region": "Punjab",
-        },
-    )
-    assert reg.status_code == 201
-    return {"Authorization": f"Bearer {reg.json()['tokens']['access_token']}"}
+    data = provision_test_user(client, role=role, org="StudioOrg", region="Punjab")
+    return {"Authorization": f"Bearer {data['tokens']['access_token']}"}
 
 
 def _create_field(client: TestClient, headers: dict[str, str]) -> str:
@@ -70,13 +61,23 @@ def test_mlops_experiment_deploy_rollback_and_rbac_api(client: TestClient, tmp_p
     admin_hdr = _auth(client, role="admin")
     farmer_hdr = _auth(client, role="farmer")
 
-    # RBAC: farmer cannot trigger model experiment training
+    # RBAC: farmer cannot trigger model experiment training, deploy, or rollback
     denied = client.post(
         "/api/v1/mlops/experiments/run",
         headers=farmer_hdr,
         json={"experiment_name": "unauth-run", "model_name": "crop_recommendation"},
     )
     assert denied.status_code == 403
+    assert client.post(
+        "/api/v1/mlops/models/crop_recommendation/deploy",
+        headers=farmer_hdr,
+        json={"version": "v1.0.0"},
+    ).status_code == 403
+    assert client.post(
+        "/api/v1/mlops/models/crop_recommendation/rollback",
+        headers=farmer_hdr,
+        json={},
+    ).status_code == 403
 
     # Unsupported model name returns 422
     bad_model = client.post(
@@ -130,6 +131,14 @@ def test_mlops_experiment_deploy_rollback_and_rbac_api(client: TestClient, tmp_p
     )
     assert rb.status_code == 200
     assert rb.json()["deployed_version"] == v1
+
+    # Cross-tenant isolation: another tenant's researcher/admin cannot deploy Tenant A's experiment version
+    other_admin_hdr = _auth(client, role="admin")
+    assert client.post(
+        "/api/v1/mlops/models/crop_recommendation/deploy",
+        headers=other_admin_hdr,
+        json={"version": v2},
+    ).status_code == 404
 
     exps = client.get("/api/v1/mlops/experiments", headers=admin_hdr)
     assert exps.status_code == 200
