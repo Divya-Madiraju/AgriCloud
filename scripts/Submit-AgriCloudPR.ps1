@@ -123,6 +123,33 @@ try {
         throw "Could not retrieve the created PR number."
     }
 
+    Write-Host "`nWaiting for GitHub Actions checks to appear..." -ForegroundColor Cyan
+
+    $checksFound = $false
+
+    for ($attempt = 1; $attempt -le 30; $attempt++) {
+        $checkCountText = gh pr view $prNumber --repo Divya-Madiraju/AgriCloud --json statusCheckRollup --jq ".statusCheckRollup | length"
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not retrieve PR check status."
+        }
+
+        $checkCount = 0
+        $parsed = [int]::TryParse(($checkCountText -join "").Trim(), [ref]$checkCount)
+
+        if ($parsed -and $checkCount -gt 0) {
+            $checksFound = $true
+            break
+        }
+
+        Write-Host "Checks not registered yet. Attempt $attempt of 30. Waiting 10 seconds..."
+        Start-Sleep -Seconds 10
+    }
+
+    if (-not $checksFound) {
+        throw "No CI checks appeared within five minutes. Check GitHub Actions manually."
+    }
+
     Write-Host "`nMonitoring GitHub Actions for PR #$prNumber..." -ForegroundColor Cyan
 
     gh pr checks $prNumber --repo Divya-Madiraju/AgriCloud --watch
