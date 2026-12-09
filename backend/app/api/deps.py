@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Iterable, Tuple
+from typing import Any, Callable, Iterable, Tuple
 
 from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -105,3 +105,19 @@ def pagination_params(
 ) -> Tuple[int, int]:
     """Return (page, page_size) tuple for consistent API pagination."""
     return page, page_size
+
+
+def get_tenant_record_or_404(
+    db: Session,
+    model: type[Any],
+    record_id: str | None,
+    tenant_id: str,
+    label: str,
+) -> Any | None:
+    """Validate an optional or required foreign-key record belongs to the active tenant."""
+    if record_id is None:
+        return None
+    row = db.query(model).filter(model.id == record_id, model.tenant_id == tenant_id).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"{label} not found in tenant")
+    return row

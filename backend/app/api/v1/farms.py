@@ -5,9 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_user, pagination_params
+from backend.app.api.deps import get_current_user, get_tenant_record_or_404, pagination_params
 from backend.app.core.cache import GLOBAL_CACHE
-from backend.app.db.models.agriculture import CropCycle, Farm, Field
+from backend.app.db.models.agriculture import CropCycle, Farm, FarmerProfile, Field
 from backend.app.db.models.iam import User
 from backend.app.db.session import get_db
 from backend.app.schemas.agriculture import (
@@ -35,6 +35,7 @@ def create_farm(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FarmOut:
+    get_tenant_record_or_404(db, FarmerProfile, payload.farmer_id, current_user.tenant_id, "Farmer")
     farm = Farm(
         tenant_id=current_user.tenant_id,
         owner_user_id=current_user.id,

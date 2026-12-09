@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_user
+from backend.app.api.deps import get_current_user, get_tenant_record_or_404
 from backend.app.db.models.agriculture import Farm
 from backend.app.db.models.iam import User
 from backend.app.db.models.supply_finance import (
@@ -23,6 +23,7 @@ router = APIRouter(tags=["18, 29, 30. Finance, Insurance & Subsidies"])
 
 @router.post("/finance/transactions", status_code=status.HTTP_201_CREATED)
 def create_transaction(payload: FinanceTxCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    get_tenant_record_or_404(db, Farm, payload.farm_id, current_user.tenant_id, "Farm")
     row = FinancialTransaction(tenant_id=current_user.tenant_id, **payload.model_dump())
     db.add(row)
     db.commit()
